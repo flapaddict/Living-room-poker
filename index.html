@@ -90,7 +90,13 @@ button:disabled{opacity:.4}
 input[type=range]{width:100%;height:34px;accent-color:var(--brass);margin:0}
 #log .chat{margin-block:3px}
 #typing{height:16px;font-size:12px;line-height:16px;color:var(--dim)}
-#say{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;gap:5px}
+#say{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 60px;gap:5px}
+#snap{font-size:19px;padding:0}
+#log .pic{margin:6px 0}
+#log .pic img{display:block;width:100%;border-radius:8px;cursor:zoom-in}
+#log .pic figcaption{font-size:11px;color:var(--dim)}
+#viewer{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:5;overflow:auto}
+#viewer img{max-width:100%;max-height:100%}
 #say button{min-height:44px}
 #gear{font-size:20px;line-height:1}
 input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;width:100%;min-height:44px;font:16px var(--body);color:var(--ink);background:#0006;border:1px solid #6a5759;border-radius:7px;padding:8px 10px}
@@ -118,9 +124,10 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <div id="potwear" hidden></div>
 <div id="log" aria-live="polite"></div>
 <div id="typing" aria-live="polite"></div>
-<form id="say"><button type="button" id="gear" aria-label="Settings">⚙︎</button><input id="line" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Say something to the table"><button>Send</button></form>
+<form id="say"><button type="button" id="gear" aria-label="Settings">⚙︎</button><input id="line" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Say something to the table"><button type="button" id="snap" aria-label="Take a picture of the table">📷</button><button>Send</button></form>
 <div id="controls"></div>
 </div>
+<div id="viewer" hidden role="dialog" aria-label="Picture, tap to close"><img id="viewimg" alt="The table"></div>
 <form id="settings" hidden autocomplete="off"><div>
 <h1>Living room poker</h1>
 <div><label>OpenRouter API key<input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-or-…"></label>
@@ -128,6 +135,8 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <p>The key is saved in this browser on this phone and sent only to OpenRouter. Leave it empty to play without table talk.</p></div>
 <div><label>Text model<input name="model" autocapitalize="off" spellcheck="false"></label>
 <div class="pair"><p>Any OpenRouter text model name.</p><button type="button" id="setmodel">Use default</button></div></div>
+<div><label>Image model<input name="imodel" autocapitalize="off" spellcheck="false"></label>
+<div class="pair"><p>Used by the camera button. The first picture with new people also paints their faces.</p><button type="button" id="refaces">New faces</button></div></div>
 <label>Table talk<select name="talk"><option value="off">Only when I speak to them</option><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="lively">Lively</option></select></label>
 <label>Your name at the table<input name="pname" maxlength="30"></label>
 <div><label>Your character<textarea name="about" rows="3" maxlength="500"></textarea></label>
@@ -506,6 +515,7 @@ const COLOR={You:'#f2c665',Marisol:'#ff9d86',Devon:'#8fc4ff',Priya:'#d7a9ff',Cal
 function tint(tag,name,text,cls){const e=el(tag,cls,text);e.style.setProperty('--c',COLOR[name]||'inherit');return e}
 // Speech is in the speaker's colour. A line that is only *an action* reads as narration: "Marisol glares at you."
 function logLine([t,c,who]){
+  if(c==='pic')return picture(who,t);
   if(c!=='chat'){
     const n=c==='win'||c==='note'||c==='fact'?null:t.match(/^([A-Z][a-z]+)(?= )/)?.[1],p=el('p',c);
     if(n&&COLOR[n])p.append(tint('span',n,n),t.slice(n.length));else p.textContent=t;
@@ -600,7 +610,15 @@ const STORIES=[
   {"id": "b3", "story": "Just quit a corporate job to open a bakery and is nervous about money.", "secret": "Is annoyed that {player} owes them $40 and keeps forgetting.", "voice": "Chatty and warm until money comes up."},
   {"id": "b4", "story": "Plays guitar in bars and works odd jobs. Always has a story.", "secret": "Most of the best stories actually happened to {someone}.", "voice": "Expansive, dramatic, loves an audience."},
   {"id": "b5", "story": "Recently moved back to town after a breakup and is trying to make friends again.", "secret": "Is thinking about asking {someone} out.", "voice": "Shy at first, bolder with each drink."},
-  {"id": "b6", "story": "Hosts this game and takes pride in the snacks and the house rules.", "secret": "Has a friendly rivalry with {someone} and badly wants to take their clothing chips.", "voice": "Cheerful, bossy, competitive."}];
+  {"id": "b6", "story": "Hosts this game and takes pride in the snacks and the house rules.", "secret": "Has a friendly rivalry with {someone} and badly wants to take their clothing chips.", "voice": "Cheerful, bossy, competitive."},
+  {"id": "b7", "story": "Works in the same office as {someone}. Keeps things polite, mostly.", "secret": "Is competing with {someone} for the same promotion and badly wants to beat them at everything tonight.", "voice": "Smiles while needling.", "learns": "You work in the same office as {name}, and you are both after the same promotion.", "freeJob": true},
+  {"id": "b8", "story": "Has been a little too friendly to {someone} all evening.", "secret": "Recently slept with {someone}'s spouse. {someone} has no idea. Feels guilty and is terrified of slipping up.", "voice": "Over-agreeable, changes the subject quickly.", "learns": "You are married. Lately your spouse has seemed distant, and you don't know why."},
+  {"id": "b9", "story": "Prides themselves on being a loyal friend and a terrible liar.", "secret": "Knows that {someone} cheated on their partner, and hasn't decided whether to say anything.", "voice": "Pointed remarks that could be about anything.", "learns": "You cheated on your partner and believe nobody knows."},
+  {"id": "b10", "story": "Easygoing and well liked, and tends to dodge questions about dating.", "secret": "Is gay and not yet out to these friends. Is waiting for the right moment to tell them, on their own terms.", "voice": "Warm and funny, careful around the subject of romance."},
+  {"id": "b11", "story": "Showed up very relaxed and very interested in the snacks.", "secret": "Took an edible earlier and is pretty high. Finds {someone} extremely attractive and is trying to act normal.", "voice": "Drifting, giggly, loses the thread."},
+  {"id": "b12", "story": "An inventor with a gadget they refuse to describe.", "secret": "Is convinced the government wants to steal the invention, and suspects {someone} is a government agent.", "voice": "Guarded, asks odd probing questions.", "learns": "You are not a government agent and have no idea why {name} keeps questioning you."}];
+const storyOf=p=>STORIES.find(x=>x.id===p.story).story.replaceAll('{someone}',p.someone);
+const JOBS=['b1','b2','b3','b4','b6','b7','b12']; // stories that already come with a job
 const FACES={
   naive:'You cannot hide how you feel about your cards. Your mood shows plainly in what you say.',
   stoic:'You give nothing away. You dodge talk about your cards with short, flat remarks.',
@@ -612,10 +630,17 @@ const pick=a=>a[rnd(a.length)];
 // Gives each opponent a backstory and secret traits. Safe to run on a game saved before chat existed.
 function deal(g){
   const cast=g.players.slice(1),free=shuffle(STORIES.filter(s=>!cast.some(p=>p.story===s.id)));
+  const added=[];
   for(const p of cast){
-    if(!p.story)p.story=free.pop().id;
+    if(!p.story){p.story=free.pop().id;added.push(p)}
     p.face??=pick(Object.keys(FACES));p.chatty??=rnd(3);p.tolerance??=rnd(3);p.drinks??=0;p.facts??=[];p.hints??=0;
     p.someone??=pick(cast.filter(o=>o!==p)).name;
+  }
+  // An office rival can't be someone who already has another job.
+  for(const p of added)if(STORIES.find(s=>s.id===p.story).freeJob){
+    const ok=cast.filter(o=>o!==p&&!JOBS.includes(o.story));
+    if(!ok.length)p.story=free.find(s=>!s.freeJob).id;
+    else if(!ok.some(o=>o.name===p.someone))p.someone=pick(ok).name;
   }
   g.night??=[];g.recent??=[];g.partner??='';g.facts??=[];g.unread??=[];if(!g.wear)dressAll(g);
   // Long speeches from before comments were kept short still show in the log, but no longer set the style.
@@ -1055,11 +1080,13 @@ function persona(g,p,confess){
   const i=g.players.indexOf(p),lost=k=>{const l=g.wear.filter(w=>w.of===k&&w.at!==k);return l.length?` Sold tonight for chips: ${l.map(w=>`${w.item} (${w.at?g.players[w.at].name:me} has it)`).join(', ')}.`:''};
   const c=CAST.find(x=>x.name===p.name),s=STORIES.find(x=>x.id===p.story),me=cfg.name||BLANK.name;
   const fill=t=>t.replaceAll('{someone}',p.someone).replaceAll('{player}',me);
-  const others=g.players.slice(1).filter(o=>o!==p).map(o=>{const d=CAST.find(x=>x.name===o.name);const t=tie(o.name);const k=g.players.indexOf(o),sold=lost(k);return `- ${o.name}, ${d.gender}, ${d.age}. ${d.looks} ${STORIES.find(x=>x.id===o.story).story}${sold?` Wearing now: ${outfit(g,k)}.${sold}`:''}${t?` ${me} describes ${o.name} as: ${t}.`:''}${o.facts.length?' Known: '+o.facts.join(' '):''}`});
+  const others=g.players.slice(1).filter(o=>o!==p).map(o=>{const d=CAST.find(x=>x.name===o.name);const t=tie(o.name);const k=g.players.indexOf(o),sold=lost(k);return `- ${o.name}, ${d.gender}, ${d.age}. ${d.looks} ${storyOf(o)}${sold?` Wearing now: ${outfit(g,k)}.${sold}`:''}${t?` ${me} describes ${o.name} as: ${t}.`:''}${o.facts.length?' Known: '+o.facts.join(' '):''}`});
   return [
     `You are ${p.name}, a fictional ${c.age}-year-old ${c.gender} at a friendly late-night No-Limit Texas Hold'em game in a living room. Stay in character and never mention being an AI.`,
     `Your looks: ${c.looks} You are wearing now: ${outfit(g,i)}.${lost(i)}`,
     `Your story: ${fill(s.story)}`,
+    g.players.slice(1).filter(o=>o!==p&&o.someone===p.name).map(o=>STORIES.find(x=>x.id===o.story).learns?.replaceAll('{name}',o.name)).filter(Boolean).join(' '),
+    p.story==='b11'&&g.hand<25?'Right now you are high from an edible you took earlier. It wears off over the evening.':'',
     p.facts.length?`What has come out about you at this table. It is true, and replaces your story where they differ: ${p.facts.join(' ')}`:'',
     `${p.told?'Your secret, which you have now admitted to everyone':confess?'Your secret, which you are about to admit':'Your secret, which you never state outright'}: ${fill(s.secret)}`,
     `Your manner: ${s.voice} Let it show in what you say, never in long or fancy sentences. You talk like a real person at a kitchen table.`,
@@ -1093,7 +1120,7 @@ function scene(g,i,why,off,brief){
     `Chips: ${g.players.map(o=>`${nm(o)} ${o.stack?'$'+o.stack:on&&!o.folded?'all in':'out'}${on&&o.folded&&o.stack?' (folded)':''}`).join(', ')}.`,
     g.recent.length?`Results of the last hands: ${g.recent.join(' ')}`:'',
     g.night.length?`Earlier tonight: ${g.night.join(' ')}`:'',
-    `This hand so far: ${g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>l[1]!=='chat'&&l[1]!=='fact').slice(-16).map(l=>third(l[0])).join(' ')}`,
+    `This hand so far: ${g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>!['chat','fact','pic','note'].includes(l[1])).slice(-16).map(l=>third(l[0])).join(' ')}`,
     own,
     table,
     lines.length?`Recent talk:\n${lines.join('\n')}`:'Nobody has said anything yet.',
@@ -1217,7 +1244,7 @@ const OFFGAME='Keep it to one to three short, plain sentences. This has nothing 
 function startTopic(){
   const i=speaker([]),p=g.players[i],me=cfg.name||BLANK.name,rest=[1,2,3,4,5].filter(k=>k!==i);
   const you=Math.random()<.35,k=you?0:pick(rest),to=k?g.players[k].name:me;
-  const story=k?STORIES.find(x=>x.id===g.players[k].story).story:cfg.about,facts=(k?g.players[k].facts:g.facts).join(' ');
+  const story=k?storyOf(g.players[k]):cfg.about,facts=(k?g.players[k].facts:g.facts).join(' ');
   const deep=drunk(p),used=g.topics||[];
   // Secrets come out slowly: a few hints first, and a confession only from someone who has hinted before and had a few drinks.
   const kinds=[['ask',4],['own',3],['subject',2.5],['past',1.5],['hint',!p.told&&g.hand>4?.5+deep*.5:0],['confess',!p.told&&p.hints>=2&&deep>=2?1.2:0]].map(([n,w])=>[n,used.at(-1)===n?w*.3:w]);
@@ -1277,7 +1304,7 @@ const factsOf=name=>name===(cfg.name||BLANK.name)?g.facts:g.players[seat(name)]?
 function notesPrompt(){
   const me=cfg.name||BLANK.name,who=w=>w==='You'?me:w,older=g.log.filter(l=>l[1]==='chat').slice(0,-g.unread.length||undefined).slice(-4);
   return [{role:'system',content:`You keep the character notes for an ongoing story about friends playing poker. You are given the notes so far and some new talk. List only big, lasting reveals about a person: a marriage, breakup or romance, a new or lost job, something important from their past, a serious confession, a real change in how two people stand with each other. Ignore poker, cards, clothes being sold or won, bluffs, winning and losing, jokes, teasing, sarcasm, compliments, moods, drinks, small talk, and anything already in the notes. Usually there is nothing to add.\n\nAnswer with one line per reveal, at most two, written as Name: one short factual sentence of at most 20 words. The names are ${[...g.players.slice(1).map(p=>p.name),me].join(', ')}. If there is nothing big, answer only NONE.`},
-    {role:'user',content:`Notes so far:\n${g.players.slice(1).map(p=>`${p.name}: ${STORIES.find(x=>x.id===p.story).story}${tie(p.name)?` ${me} describes them as: ${tie(p.name)}.`:''} ${p.facts.join(' ')}`).join('\n')}\n${me}: ${cfg.about} ${g.facts.join(' ')}\n\n${older.length?`Earlier talk, for context only:\n${older.map(l=>`${who(l[2])}: ${l[0]}`).join('\n')}\n\n`:''}New talk:\n${g.unread.map(([w,t])=>`${who(w)}: ${t}`).join('\n')}`}];
+    {role:'user',content:`Notes so far:\n${g.players.slice(1).map(p=>`${p.name}: ${storyOf(p)}${tie(p.name)?` ${me} describes them as: ${tie(p.name)}.`:''} ${p.facts.join(' ')}`).join('\n')}\n${me}: ${cfg.about} ${g.facts.join(' ')}\n\n${older.length?`Earlier talk, for context only:\n${older.map(l=>`${who(l[2])}: ${l[0]}`).join('\n')}\n\n`:''}New talk:\n${g.unread.map(([w,t])=>`${who(w)}: ${t}`).join('\n')}`}];
 }
 const wordset=t=>new Set(t.toLowerCase().match(/[a-z0-9']{4,}/g)||[]);
 function sameFact(a,b){const x=wordset(a),y=wordset(b),n=[...x].filter(w=>y.has(w)).length;return n>=.6*Math.min(x.size,y.size)&&n>0}
@@ -1288,7 +1315,7 @@ function readNotes(answer){
     if(!name)continue;
     const fact=m[2].replace(/\*/g,'').trim();
     if(fact.length<8||fact.length>200||/^(none|nothing|no )/i.test(fact))continue;
-    const story=name===me?cfg.about:STORIES.find(x=>x.id===g.players[seat(name)].story).story;
+    const story=name===me?cfg.about:storyOf(g.players[seat(name)]);
     if([...factsOf(name),...out.filter(o=>o[0]===name).map(o=>o[1]),story].some(f=>sameFact(f,fact)))continue;
     out.push([name,/[.!?]$/.test(fact)?fact:fact+'.']);
   }
@@ -1355,15 +1382,15 @@ async function pump(){
   if(mine===night){save();renderLog()}
   showTyping();pump();
 }
-function showTyping(){$('typing').textContent=typing?typing+' is typing…':''}
+function showTyping(){$('typing').textContent=developing||(typing?typing+' is typing…':'')}
 
 // ---- settings screen ----
 function openSettings(first){
   const f=$('settings');f.hidden=false;$('app').inert=true;
-  f.key.value=cfg.key;f.model.value=cfg.model;f.talk.value=cfg.talk;f.pname.value=cfg.name;f.about.value=cfg.about;f.clothes.value=cfg.clothes;f.under.value=cfg.under;
+  f.key.value=cfg.key;f.model.value=cfg.model;f.imodel.value=cfg.image||IMAGE;f.talk.value=cfg.talk;f.pname.value=cfg.name;f.about.value=cfg.about;f.clothes.value=cfg.clothes;f.under.value=cfg.under;
   $('setnote').textContent='';$('setgo').textContent=first?'Start playing':'Back to the table';f.scrollTop=0;
 }
-function readForm(){const f=$('settings');return {key:f.key.value.trim(),model:f.model.value.trim()||MODEL,talk:f.talk.value,name:f.pname.value.trim()||BLANK.name,about:f.about.value.trim(),clothes:f.clothes.value.trim(),under:f.under.value.trim()}}
+function readForm(){const f=$('settings');return {image:f.imodel.value.trim()||IMAGE,key:f.key.value.trim(),model:f.model.value.trim()||MODEL,talk:f.talk.value,name:f.pname.value.trim()||BLANK.name,about:f.about.value.trim(),clothes:f.clothes.value.trim(),under:f.under.value.trim()}}
 $('settings').onsubmit=e=>{
   e.preventDefault();
   if(underage($('settings').about.value)){$('setnote').textContent='Your character has to be an adult.';toGames=false;return}
@@ -1401,9 +1428,9 @@ function openCard(i){
   $('clook').hidden=$('ctierow').hidden=you;
   if(you){$('cbasic').textContent='You';$('cstory').textContent=cfg.about||'Nothing yet. You can describe yourself in Settings.'}
   else{
-    const c=CAST.find(x=>x.name===p.name),st=STORIES.find(x=>x.id===p.story);
+    const c=CAST.find(x=>x.name===p.name);
     $('cbasic').textContent=`${c.gender[0].toUpperCase()+c.gender.slice(1)}, ${c.age}`;
-    $('clooks').textContent=c.looks;$('cstory').textContent=st.story;$('ctie').value=tie(p.name);
+    $('clooks').textContent=c.looks;$('cstory').textContent=storyOf(p);$('ctie').value=tie(p.name);
   }
   showFacts(you?g.facts:p.facts);
   f.hidden=false;$('app').inert=true;$('cdone').focus({preventScroll:true});
@@ -1425,7 +1452,7 @@ function closeCard(){
 $('seats').onclick=e=>{const s=((e.clientX||e.clientY)&&document.elementFromPoint(e.clientX,e.clientY)||e.target).closest('.seat');if(s)openCard(+s.dataset.i)};
 $('card').onclick=e=>{if(e.target===$('card'))closeCard()};
 $('card').onsubmit=e=>{e.preventDefault();closeCard()};
-addEventListener('keydown',e=>{if(e.key==='Escape'){closeCard();closeGames()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('viewer').hidden=true;closeCard();closeGames()}});
 // ---- save files, and starting new games ----
 const APP='living-room-poker',FORMAT=1;
 const PERSON=['name','skill','risk','story','face','chatty','tolerance','someone','facts','hints','told'];
@@ -1469,7 +1496,7 @@ function readGame(G,chars,player,int,str){
       result:G.result?{show:!!G.result.show}:null,facts:player.facts,partner:NAMES.includes(G.partner)?G.partner:'',
       night:(G.night||[]).slice(-8).map(t=>str(t,200)),recent:(G.recent||[]).slice(-3).map(t=>str(t,400)),
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
-      log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:[])])};
+      log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:[])])};
     if(G.short)g.short=true;
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;
     if(Array.isArray(G.wear)&&G.wear.length){
@@ -1542,6 +1569,163 @@ twice('gsame',()=>{closeGames();fresh(g.players.slice(1).map(person),g.facts,g.u
 twice('gnew',()=>{closeGames();fresh(null,g.facts)});
 $('games').onsubmit=e=>{e.preventDefault();closeGames()};
 addEventListener('resize',()=>{const l=$('log');l.scrollTop=l.scrollHeight});
+
+// ---- pictures of the table ----
+// The image model never sees the chat, the cards or anything you typed. It gets fixed character descriptions,
+// the clothing list, and expressions and moods chosen from the fixed phrases below.
+const IMAGE='qwen/qwen-image-2.1-turbo';
+// [top, bottom] worn underneath. null means a bare chest, for men only.
+const UNDER={Marisol:['a plain black bra','black boy shorts'],Devon:['a white undershirt','navy boxer shorts'],Priya:['a gray sports bra','matching gray shorts'],Callum:[null,'green plaid boxer shorts'],Ingrid:['a simple ivory slip','a simple ivory slip'],Theo:[null,'black boxer briefs']};
+const PLACE=['','in the armchair on the left','on the left end of the couch','in the middle of the couch','on the right end of the couch','in the armchair on the right'];
+const ROOM='A cozy living room at night, warm lamp light. A couch faces the camera with three seats, with one armchair on each side of it, all around a low coffee table holding playing cards face down, poker chips, drinks and snacks. The camera is at eye level across the table, so faces, bodies and clothes are all visible.';
+const LOOK={'very strong':'barely hiding delight, bright eyes, leaning in',good:'quietly pleased, relaxed and confident','so-so':'thoughtful and a little unsure, weighing it up',weak:'uneasy, tight lips, avoiding eye contact'};
+const ACT={'very strong':'weak',good:'so-so','so-so':'good',weak:'very strong'};
+const MOODS={neutral:'',laughing:'laughing',amused:'smiling with amusement',flirty:'with a playful, flirtatious smile',annoyed:'visibly annoyed, arms crossed',embarrassed:'blushing and embarrassed',suspicious:'narrowed, suspicious eyes',smug:'smug, chin up',sulking:'sulking a little',curious:'curious, eyebrows raised',shy:'shy, glancing down',affectionate:'warm, affectionate expression'};
+
+// -- storage: pictures are too big for localStorage
+const memory=new Map();
+let dbp=null;
+const db=()=>dbp??=new Promise(done=>{try{const q=indexedDB.open('lrp-pics',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>done(q.result);q.onerror=()=>done(null)}catch(e){done(null)}});
+async function store(mode,run){const d=await db();if(!d)return;return new Promise(done=>{try{const t=d.transaction('p',mode),q=run(t.objectStore('p'));t.oncomplete=()=>done(q?.result);t.onerror=t.onabort=()=>done()}catch(e){done()}})}
+const keep=async(k,v)=>{memory.set(k,v);await store('readwrite',s=>s.put(v,k))};
+const fetchKept=async k=>memory.get(k)??await store('readonly',s=>s.get(k));
+const drop=async k=>{memory.delete(k);await store('readwrite',s=>s.delete(k))};
+const keys=async()=>await store('readonly',s=>s.getAllKeys())||[...memory.keys()];
+
+function shrink(url,max){
+  return new Promise((done,fail)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.86))};i.onerror=()=>fail(new ChatError('The picture could not be read.'));i.src=url});
+}
+async function paint(prompt,refs,shape){
+  const base={model:cfg.image||IMAGE,prompt,...(refs.length?{input_references:refs.map(url=>({type:'image_url',image_url:{url}}))}:{})};
+  // Not every model takes a shape or size, so ask again without them if it objects.
+  for(const extra of [{aspect_ratio:shape,resolution:'1K'},{}]){
+    const stop=new AbortController(),t=setTimeout(()=>stop.abort(),180000);
+    let r,d;
+    try{r=await fetch('https://openrouter.ai/api/v1/images',{method:'POST',signal:stop.signal,headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'},body:JSON.stringify({...base,...extra})});d=await r.json()}
+    catch(e){throw new ChatError(stop.signal.aborted?'The picture took too long.':'Could not get a picture from OpenRouter. Check your connection.')}
+    finally{clearTimeout(t)}
+    const pic=d?.data?.[0];
+    if(r.ok&&pic?.b64_json)return {url:`data:${pic.media_type||'image/png'};base64,${pic.b64_json}`,cost:+d.usage?.cost||0};
+    const code=d?.error?.code||r.status;
+    if(code==400&&extra.aspect_ratio)continue;
+    const known={401:'OpenRouter did not accept the API key.',402:'Your OpenRouter account is out of credit.',429:'The image model is busy. Try again in a minute.'}[code];
+    throw new ChatError(known||`The image model would not make this one (${code}): ${String(d?.error?.message||'no picture came back').slice(0,160)}`);
+  }
+}
+
+// -- what goes in the picture
+function dressed(i){
+  const p=g.players[i],c=CAST.find(x=>x.name===p.name),on=worn(g,i).map(w=>w.item),[top,bottom]=UNDER[p.name];
+  if(!on.length)return `wearing only ${[...new Set([top,bottom].filter(Boolean))].join(' and ')}, modest full-coverage underwear, sitting a little self-consciously`;
+  const all=on.join(', '),extra=[];
+  if(!/shirt|blouse|jacket|sweater|cardigan|blazer|henley|dress/i.test(all))extra.push(top||'a bare chest');
+  if(!/jeans|trousers|skirt|dress/i.test(all))extra.push(bottom);
+  const off=c.clothes.map(x=>x[0]).filter(x=>!on.includes(x));
+  return `wearing ${all}${extra.length?', with '+[...new Set(extra)].join(' and ')+' showing':''}${off.length?` (no longer wearing: ${off.join(', ')})`:''}`;
+}
+function faceOf(i){
+  const p=g.players[i],high=p.story==='b11'&&g.hand<25,level=Math.min(3,drunk(p)+(high?1:0));
+  let look;
+  if(g.street==='idle'){
+    const since=g.log.slice(g.log.findLastIndex(l=>l[1]==='head'));
+    look=since.some(l=>l[1]==='win'&&l[0].startsWith(p.name+' '))?'grinning, having just won the pot':since.some(l=>l[0].startsWith(p.name+' shows'))?'disappointed about the last hand':'relaxed between hands';
+  }else if(!p.cards.length)look='out of the game, lounging and watching';
+  else if(p.folded)look='out of this hand, sitting back and watching the others';
+  else{
+    const real=feeling(g,i),bluff=p.aggr>0&&(real==='weak'||real==='so-so');
+    const truth=bluff?'bluffing and nervous: a tense forced smile, stiff posture, one hand touching the neck':LOOK[real];
+    const show={naive:truth,stoic:'a completely blank, unreadable poker face','good actor':LOOK[ACT[real]],'bad actor':'obviously overacting, theatrically '+LOOK[ACT[real]],pro:'calm, with a faint and unreadable hint of being '+LOOK[pick(Object.keys(LOOK))]}[p.face];
+    look=Math.random()<[0,.3,.6,.9][level]?truth:show;
+  }
+  return look+(level>=2?', flushed cheeks and glassy eyes from drinking':level?', slightly rosy cheeks':'')+(high?', heavy-lidded dreamy eyes':'');
+}
+// The text model reads the recent talk and may only answer with words from the MOODS list.
+async function moods(){
+  const talk=g.log.filter(l=>l[1]==='chat').slice(-14);if(!talk.length)return {};
+  const me=cfg.name||BLANK.name,names=g.players.slice(1).map(p=>p.name),out={};
+  try{
+    const a=await ask([{role:'system',content:`Some adult friends are chatting over poker. For each of ${names.join(', ')}, pick the one word that best fits their mood now, from: ${Object.keys(MOODS).join(', ')}. Add who they are most likely looking at: one of ${[...names,me].join(', ')}, or none. Reply with one line per person and nothing else, like "Name: mood, who".`},
+      {role:'user',content:talk.map(l=>`${l[2]==='You'?me:l[2]}: ${l[0]}`).join('\n')}],150,cfg,null,.2);
+    for(const n of names){
+      const m=a.match(new RegExp(n+'\\**\\s*:\\**\\s*([a-z]+)(?:\\s*,\\s*([^\\n,.]+))?','i'));if(!m)continue;
+      const word=m[1].toLowerCase(),mood=Object.hasOwn(MOODS,word)?MOODS[word]:'',who=m[2]?.trim().toLowerCase(),at=names.find(x=>x.toLowerCase()===who&&x!==n);
+      out[n]=[mood,at?'looking at '+at:who===me.toLowerCase()?'looking straight at the viewer':''].filter(Boolean).join(', ');
+    }
+  }catch(e){} // the picture can do without moods
+  return out;
+}
+function scenePrompt(mood,has){
+  const people=[1,2,3,4,5].map(i=>{
+    const p=g.players[i],c=CAST.find(x=>x.name===p.name);
+    return `- ${p.name}, ${c.gender}, age ${c.age}, ${PLACE[i]}. ${c.looks} ${dressed(i)}. Expression: ${faceOf(i)}${mood[p.name]?'; '+mood[p.name]:''}.${p.drinks?' Has a drink close by.':''}`;
+  });
+  return [
+    'A photorealistic candid photograph of exactly five adult friends playing Texas Hold\'em. Nobody else is in the picture.',
+    ROOM,
+    `${has.previous?'Reference image 1 is the previous photo: keep the same room, furniture, lighting, camera angle and seating, and change only what is described below. ':''}${has.room?`Reference image ${has.previous?2:1} shows the original room and seating. `:''}The last five reference images are face portraits of, in order: ${g.players.slice(1).map(p=>p.name).join(', ')}. Keep each face exactly. The descriptions below override the reference pictures for clothing and expression.`,
+    'The people, from left to right:',...people,
+    pot(g)>=600?'The pot is very large and everyone is tense and leaning toward the table.':'',
+    'All five are clearly adults. This is a tasteful, non-sexual party scene: no nudity, chest and hips always covered by opaque fabric, ordinary relaxed poses. No captions or text. Card faces are never readable.'
+  ].filter(Boolean).join('\n');
+}
+
+// -- the button
+let developing='';
+const setDeveloping=t=>{developing=t;$('snap').disabled=!!t;showTyping()};
+async function takePicture(){
+  if(developing)return;
+  if(!cfg.key){say(g,'Add your OpenRouter key in Settings to take pictures.','note');toEnd=true;renderLog();return}
+  const game=g,mine=night,who=g.players.slice(1).map(p=>p.name),group=[...who].sort().join('+');
+  let cost=0;
+  try{
+    setDeveloping('Getting the camera ready…');
+    let ready=0;
+    const faces=await Promise.all(who.map(async name=>{
+      let f=await fetchKept('face:'+name);
+      if(!f){
+        const c=CAST.find(x=>x.name===name);
+        const r=await paint(`Photorealistic head-and-shoulders portrait of a fictional adult ${c.gender}, age ${c.age}. ${c.looks} Relaxed neutral expression, soft warm indoor light, plain background, wearing a plain gray crew-neck top.`,[],'1:1');
+        cost+=r.cost;f=await shrink(r.url,640);await keep('face:'+name,f);
+        setDeveloping(`Painting faces for the first time, ${++ready} done…`);
+      }
+      return f;
+    }));
+    if(mine!==night)return;
+    setDeveloping('Reading the mood…');
+    const mood=await moods();
+    if(mine!==night)return;
+    setDeveloping('Taking the picture…');
+    const previous=await fetchKept('last:'+group),room=await fetchKept('room:'+group);
+    const has={previous:!!previous,room:!!room&&room!==previous};
+    const r=await paint(scenePrompt(mood,has),[...(has.previous?[previous]:[]),...(has.room?[room]:[]),...faces],'4:3');
+    cost+=r.cost;
+    const full=await shrink(r.url,1280),small=await shrink(r.url,1024);
+    await keep('last:'+group,small);if(!room)await keep('room:'+group,small);
+    if(mine!==night||g!==game)return;
+    const id=String(Date.now());await keep('pic:'+id,full);
+    const old=(await keys()).filter(k=>String(k).startsWith('pic:')).sort();for(const k of old.slice(0,-30))await drop(k);
+    g.log.push([`Hand ${g.hand}${cost?`, $${cost.toFixed(3)}`:''}`,'pic',id]);if(g.log.length>300)g.log.shift();toEnd=true;save();renderLog();
+  }catch(e){
+    if(mine===night){say(g,e instanceof ChatError?e.message:'Something went wrong with the picture.','note');toEnd=true;save();renderLog()}
+    if(!(e instanceof ChatError))console.error(e);
+  }finally{setDeveloping('')}
+}
+const shown_pics=new Map();
+function picture(id,label){
+  if(shown_pics.has(id))return shown_pics.get(id);
+  const box=el('figure','pic'),cap=el('figcaption','',label);box.append(cap);shown_pics.set(id,box);
+  fetchKept('pic:'+id).then(url=>{
+    if(!url){cap.textContent=label+'. This picture is no longer on this phone.';return}
+    const img=el('img');img.alt='The table, '+label;img.src=url;
+    img.onload=()=>{const l=$('log');if(l.scrollHeight-l.scrollTop-l.clientHeight<img.clientHeight+80)l.scrollTop=l.scrollHeight};
+    img.onclick=()=>{$('viewimg').src=url;$('viewer').hidden=false};
+    box.prepend(img);
+  });
+  return box;
+}
+$('snap').onclick=takePicture;
+$('viewer').onclick=()=>{$('viewer').hidden=true};
+$('refaces').onclick=async()=>{for(const k of await keys())if(/^(face|room|last):/.test(k))await drop(k);$('setnote').textContent='The next picture will paint new faces and a new room.'};
 
 // ---- start ----
 const known=loadCfg();

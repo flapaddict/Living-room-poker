@@ -15,7 +15,7 @@ A personal, just-for-fun No-Limit Texas Hold’em game for a Pixel 8: you agains
 
 ## Characters and conversation
 
-Appearances and backstories are drawn separately, and hidden traits are dealt at random for you to discover. There are six characters, and five play in each game.
+Appearances and backstories are drawn separately, and hidden traits are dealt at random for you to discover. There are six characters, and five play in each game. Each draws one of twelve backstories, six of which link two people (an office rivalry, an affair, a known infidelity, a suspected government agent).
 
 | Hidden trait | What it changes |
 | --- | --- |
@@ -68,9 +68,14 @@ Limits:
 
 ## Pictures, saving and open points
 
-Pictures are photorealistic, made on request with `qwen/qwen-image-2.1-turbo` (changeable).
+Pictures are photorealistic, made with the camera button using `qwen/qwen-image-2.1-turbo` (changeable in Settings). You are the camera, so you never appear.
 
-- Each request sends the previous picture, a master table shot, portraits and descriptions of clothes, faces and moods. It gets a clean summary of mood and posture, never the raw chat.
+- The first picture with a set of characters also paints a face portrait of each, kept for later pictures.
+- Each picture sends the five portraits, the previous picture and the first table picture as references.
+- The prompt is built by code: looks, exact clothing, seat, expression and mood. Expressions follow each hand's strength, bluffing, poker face and drinks.
+- The text model reads recent talk and picks moods from a fixed list (`MOODS`). The image model never sees the chat, cards or anything you typed.
+- Pictures are kept on the phone (IndexedDB `lrp-pics`, last 30). They are not in save files.
+
 - You can save and continue a game.
 - A new game can import old characters, including your past ones, with their history, traits and reference image.
 - Fresh chips and clothes each new game, except souvenirs others still hold, which you can win back.
