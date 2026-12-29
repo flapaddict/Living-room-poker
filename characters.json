@@ -1,0 +1,336 @@
+{
+  "notes": "All characters are fictional adults aged 21-39. Appearances and backstories are drawn separately and matched by gender and age. Poker skill, poker face, alcohol tolerance and chattiness are NOT stored here: they are dealt secretly when a new character joins. Placeholders: {player}, {a man}, {a woman}, {someone}. Clothing value: minor, standard or major. Linked stories: {someone} is the same person throughout one backstory. 'story' and 'secret' go only to this character; 'other_learns', if present, goes only to {someone}, with {name} meaning this character. 'target_needs_free_job' means {someone} must not have a backstory with a different job.",
+  "appearances": [
+    {
+      "id": "a1",
+      "name": "Marisol",
+      "gender": "woman",
+      "age": 29,
+      "looks": "Medium height, warm brown skin, long dark curly hair usually tied up, expressive eyebrows, a small gap in her front teeth.",
+      "clothing": [
+        {
+          "item": "silver hoop earrings",
+          "value": "minor"
+        },
+        {
+          "item": "ankle boots",
+          "value": "standard"
+        },
+        {
+          "item": "denim jacket",
+          "value": "standard"
+        },
+        {
+          "item": "rust-colored blouse",
+          "value": "major"
+        },
+        {
+          "item": "black jeans",
+          "value": "major"
+        }
+      ],
+      "underwear": "plain black bra and boy shorts"
+    },
+    {
+      "id": "a2",
+      "name": "Devon",
+      "gender": "man",
+      "age": 34,
+      "looks": "Tall and broad, dark brown skin, shaved head, neat short beard, reading glasses he keeps pushing up.",
+      "clothing": [
+        {
+          "item": "wristwatch",
+          "value": "standard"
+        },
+        {
+          "item": "loafers",
+          "value": "standard"
+        },
+        {
+          "item": "mustard cardigan",
+          "value": "standard"
+        },
+        {
+          "item": "white oxford shirt",
+          "value": "major"
+        },
+        {
+          "item": "khaki trousers",
+          "value": "major"
+        }
+      ],
+      "underwear": "navy boxer shorts and a white undershirt"
+    },
+    {
+      "id": "a3",
+      "name": "Priya",
+      "gender": "woman",
+      "age": 26,
+      "looks": "Petite, medium brown skin, sleek black bob, round gold glasses, sits cross-legged on everything.",
+      "clothing": [
+        {
+          "item": "knitted scarf",
+          "value": "minor"
+        },
+        {
+          "item": "white sneakers",
+          "value": "standard"
+        },
+        {
+          "item": "oversized green sweater",
+          "value": "major"
+        },
+        {
+          "item": "plaid skirt",
+          "value": "major"
+        },
+        {
+          "item": "black tights",
+          "value": "minor"
+        }
+      ],
+      "underwear": "gray sports bra and matching shorts"
+    },
+    {
+      "id": "a4",
+      "name": "Callum",
+      "gender": "man",
+      "age": 24,
+      "looks": "Lanky, pale and freckled, messy ginger hair, flushes pink very easily.",
+      "clothing": [
+        {
+          "item": "backwards baseball cap",
+          "value": "minor"
+        },
+        {
+          "item": "canvas sneakers",
+          "value": "standard"
+        },
+        {
+          "item": "flannel shirt",
+          "value": "standard"
+        },
+        {
+          "item": "faded band-free black t-shirt",
+          "value": "major"
+        },
+        {
+          "item": "ripped blue jeans",
+          "value": "major"
+        }
+      ],
+      "underwear": "green plaid boxer shorts"
+    },
+    {
+      "id": "a5",
+      "name": "Ingrid",
+      "gender": "woman",
+      "age": 38,
+      "looks": "Tall, fair skin, ash-blonde braid, strong jaw, calm pale eyes, laugh lines.",
+      "clothing": [
+        {
+          "item": "amber pendant",
+          "value": "standard"
+        },
+        {
+          "item": "leather sandals",
+          "value": "standard"
+        },
+        {
+          "item": "long gray cardigan",
+          "value": "standard"
+        },
+        {
+          "item": "navy wrap dress",
+          "value": "major"
+        }
+      ],
+      "underwear": "simple ivory slip"
+    },
+    {
+      "id": "a6",
+      "name": "Theo",
+      "gender": "man",
+      "age": 31,
+      "looks": "Average height, olive skin, wavy dark hair, permanent stubble, talks with his hands.",
+      "clothing": [
+        {
+          "item": "leather bracelet",
+          "value": "minor"
+        },
+        {
+          "item": "suede boots",
+          "value": "standard"
+        },
+        {
+          "item": "corduroy blazer",
+          "value": "major"
+        },
+        {
+          "item": "burgundy henley",
+          "value": "major"
+        },
+        {
+          "item": "dark jeans",
+          "value": "major"
+        }
+      ],
+      "underwear": "black boxer briefs"
+    }
+  ],
+  "backstories": [
+    {
+      "id": "b1",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Works as an ER nurse and came straight off a long week. Says tonight is only for unwinding, but hates losing.",
+      "secret": "Has a crush on {someone} and keeps finding reasons to sit closer.",
+      "voice": "Dry, quick, affectionate teasing."
+    },
+    {
+      "id": "b2",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Teaches high school math and likes to mention probability.",
+      "secret": "Is not nearly as good at poker as they let everyone believe.",
+      "voice": "Precise, a bit lecturing, laughs at own jokes."
+    },
+    {
+      "id": "b3",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Just quit a corporate job to open a bakery and is nervous about money.",
+      "secret": "Is annoyed that {player} owes them $40 and keeps forgetting.",
+      "voice": "Chatty and warm until money comes up."
+    },
+    {
+      "id": "b4",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Plays guitar in bars and works odd jobs. Always has a story.",
+      "secret": "Most of the best stories actually happened to {someone}.",
+      "voice": "Expansive, dramatic, loves an audience."
+    },
+    {
+      "id": "b5",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Recently moved back to town after a breakup and is trying to make friends again.",
+      "secret": "Is thinking about asking {someone} out.",
+      "voice": "Shy at first, bolder with each drink."
+    },
+    {
+      "id": "b6",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Hosts this game and takes pride in the snacks and the house rules.",
+      "secret": "Has a friendly rivalry with {someone} and badly wants to take their clothing chips.",
+      "voice": "Cheerful, bossy, competitive."
+    },
+    {
+      "id": "b7",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Works in the same office as {someone}. Keeps things polite, mostly.",
+      "secret": "Is competing with {someone} for the same promotion and badly wants to beat them at everything tonight.",
+      "voice": "Smiles while needling.",
+      "other_learns": "You work in the same office as {name}, and you are both after the same promotion.",
+      "target_needs_free_job": true
+    },
+    {
+      "id": "b8",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Has been a little too friendly to {someone} all evening.",
+      "secret": "Recently slept with {someone}'s spouse. {someone} has no idea. Feels guilty and is terrified of slipping up.",
+      "voice": "Over-agreeable, changes the subject quickly.",
+      "other_learns": "You are married. Lately your spouse has seemed distant, and you don't know why."
+    },
+    {
+      "id": "b9",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Prides themselves on being a loyal friend and a terrible liar.",
+      "secret": "Knows that {someone} cheated on their partner, and hasn't decided whether to say anything.",
+      "voice": "Pointed remarks that could be about anything.",
+      "other_learns": "You cheated on your partner and believe nobody knows."
+    },
+    {
+      "id": "b10",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Easygoing and well liked, and tends to dodge questions about dating.",
+      "secret": "Is gay and not yet out to these friends. Is waiting for the right moment to tell them, on their own terms.",
+      "voice": "Warm and funny, careful around the subject of romance."
+    },
+    {
+      "id": "b11",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Showed up very relaxed and very interested in the snacks.",
+      "secret": "Took an edible earlier and is pretty high. Finds {someone} extremely attractive and is trying to act normal.",
+      "voice": "Drifting, giggly, loses the thread.",
+      "state": "high: face easier to read, wears off over the night"
+    },
+    {
+      "id": "b12",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "An inventor with a gadget they refuse to describe.",
+      "secret": "Is convinced the government wants to steal the invention, and suspects {someone} is a government agent.",
+      "voice": "Guarded, asks odd probing questions.",
+      "other_learns": "You are not a government agent and have no idea why {name} keeps questioning you."
+    }
+  ],
+  "default_player": {
+    "description": "A thirty-five-year-old man playing to relax and maybe win some extra money.",
+    "looks": "Average build, short brown hair, easy smile.",
+    "clothing": [
+      {
+        "item": "watch",
+        "value": "standard"
+      },
+      {
+        "item": "shoes",
+        "value": "standard"
+      },
+      {
+        "item": "sweater",
+        "value": "standard"
+      },
+      {
+        "item": "t-shirt",
+        "value": "major"
+      },
+      {
+        "item": "jeans",
+        "value": "major"
+      }
+    ],
+    "underwear": "boxer shorts"
+  }
+}
