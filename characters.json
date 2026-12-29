@@ -176,9 +176,154 @@
         }
       ],
       "underwear": "black boxer briefs"
-    }
-  ],
-  "backstories": [
+   },
+   {
+      "id": "a7",
+      "name": "Alicia",
+      "gender": "woman",
+      "age": 22,
+      "looks": "Average height, pale skin, long blond hair, big blue eyes, wears little make-up, often smiles.",
+      "clothing": [
+        {
+          "item": "tank top",
+          "value": "major"
+        },
+        {
+          "item": "denim skirt",
+          "value": "major"
+        },
+        {
+          "item": "headband",
+          "value": "minor"
+        },
+        {
+          "item": "chain necklace with key on it",
+          "value": "minor"
+        },
+        {
+          "item": "converse sneakers",
+          "value": "standard"
+        }
+      ],
+      "underwear": "lace bra and red thong panties"
+    },
+   {
+      "id": "a8",
+      "name": "Betty",
+      "gender": "woman",
+      "age": 23,
+      "looks": "Tall, fair skin, shoulder-length strawberry blond hair, brown eyes, modest make-up, wire glasses, large breasts, keeps legs crossed.",
+      "clothing": [
+        {
+          "item": "white blouse",
+          "value": "major"
+        },
+        {
+          "item": "thigh-length pencil skirt",
+          "value": "major"
+        },
+        {
+          "item": "silk scarf",
+          "value": "minor"
+        },
+        {
+          "item": "garter belt",
+          "value": "standard"
+        },
+        {
+          "item": "seamed stockings",
+          "value": "standard"
+        }
+      ],
+      "underwear": "black push-up bra and blue satin panties"
+    },
+   {
+      "id": "a9",
+      "name": "Cathy",
+      "gender": "woman",
+      "age": 21,
+      "looks": "Short, fair skin, short light brown hair, green eyes, modest make-up, medium breasts, freckles",
+      "clothing": [
+        {
+          "item": "short, tight burgundy bodycon dress",
+          "value": "major"
+        },
+        {
+          "item": "white bolero jacket",
+          "value": "standard"
+        },
+        {
+          "item": "over-the-knee nylon socks",
+          "value": "standard"
+        },
+        {
+          "item": "high-heeled black shoes",
+          "value": "standard"
+        },
+      ],
+      "underwear": "black strapless bra and black thong panties"
+    },
+    {
+      "id": "a10",
+      "name": "Becky",
+      "gender": "woman",
+      "age": 25,
+      "looks": "Tall, tanned skin, dark red hair, green eyes, modest make-up, medium breasts, laughs frequently",
+      "clothing": [
+        {
+          "item": "light blue mid-thigh-length tennis dress",
+          "value": "major"
+        },
+        {
+          "item": "tight polo shirt",
+          "value": "major"
+        },
+        {
+          "item": "knee-high striped athletic socks",
+          "value": "standard"
+        },
+        {
+          "item": "tennis shoes",
+          "value": "standard"
+        },
+        {
+          "item": "green headband",
+          "value": "minor"
+        },
+      ],
+      "underwear": "white cotton panties and white sports bra"
+    },
+    {
+      "id": "a11",
+      "name": "Phyllis",
+      "gender": "woman",
+      "age": 23,
+      "looks": "Tall, korean features, almond skin, straight dark hair, brown eyes, modest make-up, large breasts, long legs, piercing look",
+      "clothing": [
+        {
+          "item": "black leggings",
+          "value": "major"
+        },
+        {
+          "item": "long white sleeveless sweater",
+          "value": "major"
+        },
+        {
+          "item": "high-heeled shoes",
+          "value": "standard"
+        },
+        {
+          "item": "gold bracelets",
+          "value": "standard"
+        },
+        {
+          "item": "gold anklet with key on it",
+          "value": "standard"
+        }
+      ],
+      "underwear": "red thong panties and ivory camisole"
+    },
+    "backstories": [
     {
       "id": "b1",
       "genders": [
@@ -304,6 +449,38 @@
       "secret": "Is convinced the government wants to steal the invention, and suspects {someone} is a government agent.",
       "voice": "Guarded, asks odd probing questions.",
       "other_learns": "You are not a government agent and have no idea why {name} keeps questioning you."
+    },
+    {
+      "id": "b13",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Comes on strong, sexually.",
+      "secret": "Is a sexual dominant into BDSM, and hopes to convince {someone} to be their submissive.",
+      "voice": "Aggressively flirtatious, asks explicit questions.",
+      "other_learns": "{player} finds {name} extremely attractive and want to be that submissive."
+    },
+    {
+      "id": "b14",
+      "genders": [
+        "woman",
+        "man"
+      ],
+      "story": "Shy but flirtatious.",
+      "secret": "Is a sexual submissive into BDSM, and hopes {someone} would be their dominant.",
+      "voice": "Shy and compliant.",
+      "other_learns": "Acts resistant, but wants to lose their clothes and be humiliated."
+    },
+    {
+      "id": "b15",
+      "genders": [
+        "woman",
+      ],
+      "story": "Distracted and distant",
+      "secret": "As a result of a dare from previously in the evening, is wearing a remote-controlled vibrator controlled by {someone}.",
+      "voice": "Aroused and desperate",
+      "other_learns": "Is afraid her secret will be revealed if she loses too much clothing, or that she will orgasm in front of everyone."
     }
   ],
   "default_player": {
