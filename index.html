@@ -40,16 +40,16 @@ button:disabled{opacity:.4}
 #card small{display:block;color:var(--dim);font-size:13px;margin-bottom:12px}
 #card #cdone{width:100%;min-height:46px}
 .fact{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.fact button{min-height:40px;padding-inline:10px;flex:none}
+.fact button{min-height:28px;padding-block:3px;padding-inline:10px;flex:none}
 #potwear{font-size:12px;line-height:16px;color:#e8d3b0;padding:0 6px}
-.pieces{display:flex;gap:6px;align-items:center;overflow-x:auto}
-.pieces button{flex:none;min-height:42px;padding-inline:10px}
-.pieces button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
+#itemmenu{position:absolute;left:0;right:0;bottom:100%;max-height:45vh;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:8px;background:var(--room);border:1px solid var(--brass);border-radius:9px;z-index:3}
+#itemmenu button{flex:none;min-height:40px}
+button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
 #log .deed{opacity:.75}
 #log .sale{color:#e8d3b0}
 .offer{margin:2px 0;font-size:14px;line-height:1.35}
 .offers{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.offers button{min-height:44px}
+.offers button{min-height:28px;padding-block:3px}
 #log .fact{display:block;color:var(--brass);font-style:italic}
 #games{position:fixed;inset:0;overflow-y:auto;background:var(--room);padding:max(16px,env(safe-area-inset-top,0px)) 16px max(20px,env(safe-area-inset-bottom,0px))}
 #games>div{max-width:488px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
@@ -82,12 +82,11 @@ button:disabled{opacity:.4}
 #log .win{font-weight:600;color:var(--brass)}
 #log .head{margin-top:8px;font-family:var(--display);color:var(--ink)}
 #log .board{color:#9fd0bb}
-#controls{display:flex;flex-direction:column;gap:4px}
+#controls{position:relative;display:flex;flex-direction:column;gap:4px}
 .btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 .deal{grid-template-columns:3fr 1fr;gap:14px}
-.deal button{padding-block:11px}
-.btns button{min-height:46px}
-.quick button{min-height:42px;font-size:13px}
+.btns button{min-height:28px;padding-block:3px}
+.quick button{min-height:23px;padding:1px 4px;font-size:12px}
 input[type=range]{width:100%;height:34px;accent-color:var(--brass);margin:0}
 #log .chat{margin-block:3px}
 #typing{height:16px;font-size:12px;line-height:16px;color:var(--dim)}
@@ -651,6 +650,7 @@ function renderLog(){
 }
 function btn(label,fn,cls){const b=el('button',cls,label);b.onclick=fn;return b}
 function row(cls,...kids){const d=el('div','btns '+cls);d.append(...kids);return d}
+let itemsOpen=false;
 function controls(){
   const c=$('controls');c.replaceChildren();
   if(g.offer&&(!chatOn()||g.offer.buttons)){offerCard(c);return}
@@ -670,14 +670,18 @@ function controls(){
   const L=legal(g,0),me=g.players[0];
   const mine=held(g,0),use=()=>mine.filter(w=>chosen.has(w));
   for(const w of chosen)if(!mine.includes(w))chosen.delete(w);
-  const go=(t,to)=>{const u=use();chosen.clear();g.offer=null;toEnd=true;act(g,t,to,u);step()};
+  const go=(t,to)=>{const u=use();chosen.clear();itemsOpen=false;g.offer=null;toEnd=true;act(g,t,to,u);step()};
   const fold=btn('Fold',()=>go('fold'));fold.disabled=!L.toCall;
   const call=btn(!L.toCall?'Check':L.toCall>=me.stack?`All in $${L.toCall}`:`Call $${L.toCall}`,()=>go('call'));
-  if(canSellNow(g,0)&&!chatOn())c.append(row('',btn('Sell something for more chips',()=>{g.offer={t:'sell',mid:true};step()})));
-  // pieces you hold: tap one to put it into your next call or raise
-  if(mine.length){
-    const d=el('div','pieces');d.append(el('span','offer','Bet with'));
-    mine.forEach(w=>{const b=btn(`${w.item} $${w.value}`,()=>{chosen.has(w)?chosen.delete(w):chosen.add(w);controls()});b.setAttribute('aria-pressed',chosen.has(w));d.append(b)});c.append(d);
+  // one button for the pieces you hold: tap it, then tap what goes into your next call or raise
+  const selling=canSellNow(g,0)&&!chatOn(),total=worthSum(use());
+  const item=btn(total?`Item $${total}`:'Item',()=>{itemsOpen=!itemsOpen;controls()});
+  item.disabled=!mine.length&&!selling;item.setAttribute('aria-expanded',itemsOpen);if(total)item.setAttribute('aria-pressed',true);
+  if(itemsOpen&&!item.disabled){
+    const d=el('div');d.id='itemmenu';
+    mine.forEach(w=>{const b=btn(`${w.item} $${w.value}`,()=>{chosen.has(w)?chosen.delete(w):chosen.add(w);controls()});b.setAttribute('aria-pressed',chosen.has(w));d.append(b)});
+    if(selling)d.append(btn('Sell something for more chips',()=>{itemsOpen=false;g.offer={t:'sell',mid:true};step()}));
+    d.append(btn('Done',()=>{itemsOpen=false;controls()},'primary'));c.append(d);
   }
   const picked=worthSum(use()),note=t=>c.append(el('p','offer',t)),fits=!L.toCall||picked<=L.toCall;
   if(L.sale&&!picked)note(`You're short of cash, so calling puts in ${pieceName(g,L.sale.piece)} at a sale price: $${L.sale.to} instead of $${L.sale.piece.value}, for good.`);
@@ -685,14 +689,14 @@ function controls(){
   const cant=L.canRaise&&L.maxTo<L.minTo;
   if(picked&&L.toCall&&!cant&&L.canRaise)note(fits?'Goes in whether you call or raise.':'Worth more than the call, so it only goes in if you raise.');
   if(picked&&(cant||!L.canRaise))note(fits?'Goes in with your call.':"Too much for this call, and you can't raise with it.");
-  if(!L.canRaise||cant){c.append(row('',fold,call));return}
+  if(!L.canRaise||cant){c.append(row('',fold,call,item));return}
   const slider=el('input');slider.type='range';slider.id='amount';slider.min=L.minTo;slider.max=L.maxTo;slider.value=L.minTo;slider.setAttribute('aria-label','Raise amount');
   const raise=btn('',()=>go('raise',Math.max(L.minTo,me.bet+spend(g,0,+slider.value-me.bet,false,use()).amt)),'primary');
   const label=()=>{const v=Math.max(L.minTo,me.bet+spend(g,0,+slider.value-me.bet,false,use()).amt);raise.textContent=v>=me.bet+me.stack?`All in $${v}`:(g.currentBet?'Raise to $':'Bet $')+v};
   slider.oninput=label;
   const set=v=>{slider.value=Math.max(L.minTo,Math.min(L.maxTo,Math.round(v)));label()};
   const full=pot(g)+L.toCall;
-  c.append(row('quick',btn('Minimum',()=>set(L.minTo)),btn('½ pot',()=>set(g.currentBet+full/2)),btn('Pot',()=>set(g.currentBet+full)),btn(picked&&L.maxTo<me.bet+me.stack?'Most':'All in',()=>set(L.maxTo))),slider,row('',fold,call,raise));
+  c.append(row('quick',btn('Minimum',()=>set(L.minTo)),btn('½ pot',()=>set(g.currentBet+full/2)),btn('Pot',()=>set(g.currentBet+full)),item,btn(picked&&L.maxTo<me.bet+me.stack?'Most':'All in',()=>set(L.maxTo))),slider,row('',fold,call,raise));
   label();
 }
 function step(){
