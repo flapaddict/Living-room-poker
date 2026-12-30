@@ -11,7 +11,8 @@ A personal, just-for-fun No-Limit Texas Hold’em game for a Pixel 8: you agains
 - Built as a web app that runs in Chrome on the phone.
 - Each seat shows cash, the last move and dealer and blind tags. Clothing held as chips is listed only on the person's card.
 - Each person has a color, used for their name and everything they say. Tap a name for a card with their looks, clothes, public story and what has come out about them, never their hidden traits or secret.
-- The card also has "Who they are to you", such as "my old bandmate". The characters act on it, and it carries into later games.
+- Each new game with new characters deals relationships at random, between you and them and among them: lover, secret lover, mistress, spouse, dom and sub, ex-lover, one-night fling, crush, childhood or recent friend, lawyer, colleague, boss and employee, servant, landlord and tenant, roommate, classmate, tutor. None are family. Your card lists yours; theirs show only what you would know.
+- Conversation can change a relationship. "Same characters" keeps them. You can also rewrite what someone is to you on their card. Settings choose whether your romantic ties are with women, men, anyone or nobody.
 
 ## Characters and conversation
 
@@ -58,7 +59,7 @@ A player out of chips can sell clothing to another player who offers to buy it.
 - **Passing it on:** A holder short of cash can cash a piece in with another player at its price.
 - Anyone may sit out instead of selling, and rejoin later by selling something.
 
-Deals are made in the chat, not with buttons, and always come with flirtatious talk, including between two characters. Family members tease without flirting. The current prompt for deals asks for "suggestive rather than explicit".
+Deals are made in the chat, not with buttons, and always come with flirtatious talk, including between two characters. The current prompt for deals asks for "suggestive rather than explicit".
 
 Limits:
 

@@ -138,6 +138,7 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <div class="pair"><p>Any OpenRouter text model name.</p><button type="button" id="setmodel">Use default</button></div></div>
 <div><label>Image model<input name="imodel" autocapitalize="off" spellcheck="false"></label>
 <div class="pair"><p>Used by the camera button. The first picture with new people also paints their faces.</p><button type="button" id="refaces">New faces</button></div></div>
+<label>Romantic ties for you with<select name="romance"><option value="women">Women</option><option value="men">Men</option><option value="anyone">Anyone</option><option value="nobody">Nobody</option></select></label>
 <label>Table talk<select name="talk"><option value="off">Only when I speak to them</option><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="lively">Lively</option></select></label>
 <label>Your name at the table<input name="pname" maxlength="30"></label>
 <div><label>Your character<textarea name="about" rows="3" maxlength="500"></textarea></label>
@@ -150,9 +151,9 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <form id="card" hidden autocomplete="off" role="dialog" aria-labelledby="cname"><div>
 <h2 id="cname"></h2><p id="cbasic"></p>
 <img id="cpic" alt="" hidden><p id="cpicnote" hidden></p>
-<dl><div id="clook"><dt>Looks</dt><dd id="clooks"></dd></div><dt>Wearing now</dt><dd id="cwears"></dd><div id="csold"><dt>Sold</dt><dd id="csoldlist"></dd></div><div id="cheld"><dt>Holding</dt><dd id="cheldlist"></dd></div><dt>What you know</dt><dd id="cstory"></dd><div id="cfacts"><dt>What has come out</dt><dd id="cfactlist"></dd></div></dl>
-<div id="ctierow"><label>Who they are to you<input id="ctie" maxlength="80" placeholder="A friend"></label>
-<small>For example, my wife or my old bandmate. They will act like it. This goes to OpenRouter, so leave out real details.</small></div>
+<dl><div id="clook"><dt>Looks</dt><dd id="clooks"></dd></div><dt>Wearing now</dt><dd id="cwears"></dd><div id="csold"><dt>Sold</dt><dd id="csoldlist"></dd></div><div id="cheld"><dt>Holding</dt><dd id="cheldlist"></dd></div><div id="cbond"><dt id="cbondhead"></dt><dd id="cbondlist"></dd></div><dt>What you know</dt><dd id="cstory"></dd><div id="cfacts"><dt>What has come out</dt><dd id="cfactlist"></dd></div></dl>
+<div id="ctierow"><label>Rewrite what they are to you<input id="ctie" maxlength="80" placeholder="Leave empty to keep it"></label>
+<small id="ctienote"></small></div>
 <button class="primary" id="cdone">Done</button>
 </div></form>
 <form id="games" hidden autocomplete="off"><div>
@@ -470,6 +471,113 @@ function decide(g,i){
   return eq>=need?['call']:['fold'];
 }
 
+// ---- relationships ----
+// Dealt at random between any two people, the player ('You') included. Nobody at this table is related to anybody else.
+const FAMILY=/\b(mom|mum|mommy|mother|dad|daddy|father|parents?|son|daughter|sister|brother|siblings?|twin|aunt|uncle|niece|nephew|cousins?|grand(ma|pa|mother|father|son|daughter)|step-?(mom|mum|mother|dad|father|son|daughter|sister|brother)|half-?(sister|brother)|(mother|father|sister|brother|son|daughter)-in-law|family|related)\b/i;
+// a and b are what each of the two is told, with {o} for the other: a lawyer, boss or dom is a. b is null when they don't know.
+const KINDS={
+  lover:{love:1,a:'You and {o} are lovers, and you don\'t much care who knows.',b:'You and {o} are lovers, and you don\'t much care who knows.',all:'{a} and {b} are lovers.'},
+  spouse:{love:1,a:'{o} is your spouse. You are married.',b:'{o} is your spouse. You are married.',all:'{a} and {b} are married to each other.'},
+  secretLover:{love:1,secret:1,a:'{o} is your secret lover. Nobody else here knows.',b:'{o} is your secret lover. Nobody else here knows.'},
+  mistress:{love:1,secret:1,woman:'a',a:'You are {o}\'s secret mistress. Nobody else here knows.',b:'{o} is your secret mistress. Nobody else here knows.'},
+  domsub:{love:1,secret:1,a:'In private you are {o}\'s dom and {o} is your sub, by agreement between you two. Nobody else here knows.',b:'In private you are {o}\'s sub and {o} is your dom, by agreement between you two. Nobody else here knows.'},
+  exes:{love:1,a:'{o} is your ex-lover. It ended badly, and neither of you has quite let it go.',b:'{o} is your ex-lover. It ended badly, and neither of you has quite let it go.',all:'{a} and {b} are exes, and it ended badly.'},
+  friendlyExes:{love:1,a:'{o} is your ex-lover. You stayed friends, mostly.',b:'{o} is your ex-lover. You stayed friends, mostly.',all:'{a} and {b} used to date.'},
+  fling:{love:1,secret:1,a:'You and {o} spent one night together last summer and have never talked about it.',b:'You and {o} spent one night together last summer and have never talked about it.'},
+  crush:{love:1,secret:1,a:'You have a crush on {o}, and as far as you know they have no idea.',b:null},
+  oldFriends:{a:'{o} is your childhood friend. You have known each other most of your lives.',b:'{o} is your childhood friend. You have known each other most of your lives.',all:'{a} and {b} are childhood friends.'},
+  newFriends:{a:'You and {o} only became friends recently and are still finding each other out.',b:'You and {o} only became friends recently and are still finding each other out.',all:'{a} and {b} became friends recently.'},
+  lawyer:{a:'You are {o}\'s lawyer.',b:'{o} is your lawyer, and knows things about you that you would rather keep quiet.',all:'{a} is {b}\'s lawyer.'},
+  colleagues:{a:'You and {o} are colleagues and hear more office gossip about each other than either would like.',b:'You and {o} are colleagues and hear more office gossip about each other than either would like.',all:'{a} and {b} work together.'},
+  boss:{a:'You are {o}\'s boss.',b:'{o} is your boss, which makes winning their money delicate.',all:'{a} is {b}\'s boss.'},
+  servant:{a:'{o} is your hired servant and runs your household.',b:'You are {o}\'s hired servant and run their household. Tonight you are both just players, in theory.',all:'{b} works for {a} as a servant.'},
+  landlord:{a:'You are {o}\'s landlord.',b:'{o} is your landlord.',all:'{a} is {b}\'s landlord.'},
+  roommates:{a:'You and {o} are roommates and argue about the dishes.',b:'You and {o} are roommates and argue about the dishes.',all:'{a} and {b} are roommates.'},
+  classmates:{a:'You and {o} are classmates in an evening course and compare notes.',b:'You and {o} are classmates in an evening course and compare notes.',all:'{a} and {b} are classmates in an evening course.'},
+  tutor:{a:'You are {o}\'s tutor.',b:'{o} is your tutor.',all:'{a} is {b}\'s tutor.'}};
+const nameOf=n=>n==='You'?cfg.name||BLANK.name:n;
+const bondOf=(x,y)=>g.bonds.find(r=>(r.a===x&&r.b===y)||(r.a===y&&r.b===x));
+// What `who` knows about their tie with `other`, in the words "you ..."
+function between(r,who,other){
+  if(!r)return '';
+  if(r.now)return r.now;
+  const t=KINDS[r.kind]?.[r.a===who?'a':'b'];
+  return t?t.replaceAll('{o}',nameOf(other)):'';
+}
+// What a bystander knows: nothing about secrets.
+function bystander(r){
+  if(r.secret)return '';
+  return (r.now||KINDS[r.kind]?.all||'').replaceAll('{a}',nameOf(r.a)).replaceAll('{b}',nameOf(r.b));
+}
+function loveAllowed(g,x,y){
+  if(x==='You'||y==='You'){
+    const o=g.players.find(p=>p.name===(x==='You'?y:x)),want=cfg.romance||'women';
+    const gender=CAST.find(c=>c.name===o.name).gender;
+    if(want==='nobody'||(want!=='anyone'&&want!==(gender==='woman'?'women':'men')))return false;
+    return o.story!=='b10'; // not out, and it is theirs to tell
+  }
+  const [p,q]=[x,y].map(n=>g.players.find(o=>o.name===n));
+  return !(p.story==='b10'||q.story==='b10')||CAST.find(c=>c.name===x).gender===CAST.find(c=>c.name===y).gender;
+}
+function makeBonds(g){
+  const names=g.players.slice(1).map(p=>p.name),taken=new Set(),bonds=[];
+  const add=(x,y,love)=>{
+    if(love&&!loveAllowed(g,x,y))return false;
+    // either of the two can be the boss, the dom or the one with the crush
+    const [a,b]=Math.random()<.5?[x,y]:[y,x],woman=n=>CAST.find(c=>c.name===n)?.gender==='woman';
+    // one marriage and one serious attachment each, and a mistress is one of the women here
+    const serious=['lover','spouse','secretLover','mistress'];
+    const ok=Object.keys(KINDS).filter(k=>!!KINDS[k].love===love&&!(serious.includes(k)&&(taken.has(x)||taken.has(y)))&&!(k==='mistress'&&!woman(a)));
+    const kind=pick(ok);if(serious.includes(kind)){taken.add(x);taken.add(y)}
+    bonds.push({a,b,kind,...(KINDS[kind].secret?{secret:true}:{})});return true;
+  };
+  // you: one romantic tie if you want them, and one or two others
+  const mine=shuffle(names.slice()),first=mine.find(n=>loveAllowed(g,'You',n));
+  if(first)add('You',first,true);
+  for(const n of mine.filter(n=>n!==first).slice(0,1+rnd(2)))add('You',n,false);
+  const pairs=[];names.forEach((x,i)=>names.slice(i+1).forEach(y=>pairs.push([x,y])));
+  // people a backstory already links are left to the backstory
+  const free=shuffle(pairs.filter(([x,y])=>!g.players.some(p=>(p.name===x&&p.someone===y)||(p.name===y&&p.someone===x))));
+  free.slice(0,4).forEach(([x,y],k)=>{if(!add(x,y,k<2))add(x,y,false)});
+  // ties written in characters.json, or typed before this game had random ones
+  for(const n of names){
+    const typed=(g.hand>0&&cfg.ties?.[n])||CAST.find(c=>c.name===n).tie;
+    if(!typed||underage(typed)||FAMILY.test(typed))continue;
+    const old=bonds.findIndex(r=>[r.a,r.b].includes('You')&&[r.a,r.b].includes(n));if(old>=0)bonds.splice(old,1);
+    bonds.push({a:'You',b:n,kind:'typed',now:`To ${nameOf('You')}, ${n} is: ${typed}.`});
+  }
+  return bonds;
+}
+// Keeps only sound entries from a saved game.
+function cleanBonds(list,names){
+  const all=['You',...names];
+  return (Array.isArray(list)?list:[]).filter(r=>r&&all.includes(r.a)&&all.includes(r.b)&&r.a!==r.b&&(Object.hasOwn(KINDS,r.kind)||typeof r.now==='string')).slice(0,15)
+    .map(r=>{const now=typeof r.now==='string'?r.now.slice(0,160):'';return {a:r.a,b:r.b,kind:Object.hasOwn(KINDS,r.kind)?r.kind:'typed',...(r.secret?{secret:true}:{}),...(now&&!underage(now)&&!FAMILY.test(now)?{now}:{})}});
+}
+// The text model reads the new talk and says whether it changed how two people stand.
+function bondPrompt(talk){
+  const me=nameOf('You'),names=[...g.players.slice(1).map(p=>p.name),me];
+  const now=g.bonds.map(r=>`${nameOf(r.a)} & ${nameOf(r.b)}: ${r.now||(KINDS[r.kind].all||KINDS[r.kind].a.replace(/\bYou\b/,nameOf(r.a))).replaceAll('{a}',nameOf(r.a)).replaceAll('{b}',nameOf(r.b)).replaceAll('{o}',nameOf(r.b))}`);
+  return [{role:'system',content:`You track how adult friends at a poker night stand with each other. The people are ${names.join(', ')}. None of them are related. Only when the new talk clearly changes things between two of them (a confession, a kiss, a date agreed, a fight, a breakup, an apology, a promise) answer with a line "CHANGE | name | name | one short sentence using both names, saying how they stand now". At most two lines. Flirting or teasing alone changes nothing. Usually answer NONE.`},
+    {role:'user',content:`How they stood:\n${now.join('\n')}\n\nNew talk:\n${talk}`}];
+}
+function readBonds(answer){
+  const me=nameOf('You'),all=[...g.players.slice(1).map(p=>p.name),me],out=[];
+  for(const m of String(answer).matchAll(/CHANGE\s*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|\s*([^\n]+)/g)){
+    const [x,y]=[m[1],m[2]].map(n=>all.find(a=>a.toLowerCase()===n.replace(/\*/g,'').trim().toLowerCase())),now=m[3].replace(/[*"]/g,'').trim().slice(0,160);
+    if(!x||!y||x===y||now.length<8||underage(now)||FAMILY.test(now)||!now.includes(x)||!now.includes(y))continue;
+    out.push([x===me?'You':x,y===me?'You':y,now]);
+  }
+  return out.slice(0,2);
+}
+function applyBond([x,y,now]){
+  let r=bondOf(x,y);
+  if(r?.now===now)return;
+  if(!r)g.bonds.push(r={a:x,b:y,kind:'typed'});
+  r.now=now;
+  if(x==='You'||y==='You')say(g,`Something has shifted between you and ${x==='You'?y:x}. See your card.`,'fact');
+}
+
 const KEY='lrp-test-1';
 const chosen=new Set(); // your held pieces picked for the next bet
 let g,timer=null,toEnd=true;
@@ -649,7 +757,7 @@ function deal(g){
     if(!ok.some(o=>o.name===p.someone))p.someone=pick(ok).name;
   }
   for(const p of cast)p.someone??=pick(cast.filter(o=>o!==p)).name;
-  g.night??=[];g.recent??=[];g.partner??='';g.facts??=[];g.unread??=[];if(!g.wear)dressAll(g);
+  g.night??=[];g.recent??=[];g.bonds??=makeBonds(g);g.partner??='';g.facts??=[];g.unread??=[];if(!g.wear)dressAll(g);
   // Long speeches from before comments were kept short still show in the log, but no longer set the style.
   if(!g.short){g.short=true;for(const l of g.log)if(l[1]==='chat'&&l[2]!=='You'&&count(l[0])>LIMIT.hand)l[3]='old'}
 }
@@ -930,7 +1038,7 @@ const underage=t=>/\b(1[0-7]|[1-9])[\s-]*(years?|yrs?)[\s-]*old\b|\b(aged?|i['â€
 // ---- making clothing deals in conversation ----
 // The text model only reads what you mean and voices the characters. Code owns the deal: who may sell, the prices, and
 // the agreement. So nothing changes hands unless a line in the log says so. Without a key, the same deals use buttons.
-const FLIRT=to=>`This is the playful heart of the evening. Be flirtatious, teasing and a little bold about it, in your own voice and true to how you two stand with each other, like grown-ups who enjoy each other's company. Keep it suggestive rather than explicit. If ${to} is family, tease without flirting. You may add one short action in asterisks. Two to four sentences.`;
+const FLIRT=to=>`This is the playful heart of the evening. Be flirtatious, teasing and a little bold about it, in your own voice and true to how you two stand with each other, like grown-ups who enjoy each other's company. Keep it suggestive rather than explicit. You may add one short action in asterisks. Two to four sentences.`;
 const YES=/\b(deal|sold|yes|yeah|yep|yup|ok|okay|sure|fine|agreed|done|gladly|absolutely|of course|you're on|you got it|i'?ll take (it|them|that)|i'?ll buy (it|them)|let'?s do it|i accept|works for me)\b/i;
 const NO=/\b(no|nope|nah|pass|never|not (now|today|interested|buying|selling|for sale|a chance)|no thanks|keep (it|them|your|my)|too (much|rich|steep|low|little)|forget it|don'?t|won'?t|can'?t)\b/i;
 const NUMS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,a:1};
@@ -1133,9 +1241,6 @@ function saveCfg(){try{localStorage.setItem(SETKEY,JSON.stringify(cfg));canStore
 // "You raise to $20 and are all in." becomes "Alex raises to $20 and is all in."
 const third=t=>t.replace(/(^|\. )You (\w+)/,(m,a,v)=>a+(cfg.name||BLANK.name)+' '+(v==='are'?'is':v+'s')).replace(/ and are all in/,' and is all in').replace(/\b(to|from|sells) you\b/,`$1 ${cfg.name||BLANK.name}`).replace(/\byour\b/gi,`${cfg.name||BLANK.name}'s`);
 
-// Who someone is to the player, such as "my wife". Set on their card and kept for later games.
-const tie=name=>{const t=cfg.ties?.[name]||CAST.find(c=>c.name===name).tie||'';return underage(t)?'':t}; // everyone is an adult
-
 // ---- how long a line may be, in words ----
 const LIMIT={hand:24,chat:60,you:80};
 const count=t=>t.split(/\s+/).filter(Boolean).length;
@@ -1155,7 +1260,7 @@ function persona(g,p,confess){
   const i=g.players.indexOf(p),lost=k=>{const l=g.wear.filter(w=>w.of===k&&w.at!==k);return l.length?` Sold tonight for chips: ${l.map(w=>`${w.item} (${w.at?g.players[w.at].name:me} has it)`).join(', ')}.`:''};
   const c=CAST.find(x=>x.name===p.name),s=STORIES.find(x=>x.id===p.story),me=cfg.name||BLANK.name;
   const fill=t=>t.replaceAll('{someone}',p.someone).replaceAll('{player}',me);
-  const others=g.players.slice(1).filter(o=>o!==p).map(o=>{const d=CAST.find(x=>x.name===o.name);const t=tie(o.name);const k=g.players.indexOf(o),sold=lost(k);return `- ${o.name}, ${d.gender}, ${d.age}. ${d.looks} ${storyOf(o)}${sold?` Wearing now: ${outfit(g,k)}.${sold}`:''}${t?` ${me} describes ${o.name} as: ${t}.`:''}${o.facts.length?' Known: '+o.facts.join(' '):''}`});
+  const others=g.players.slice(1).filter(o=>o!==p).map(o=>{const d=CAST.find(x=>x.name===o.name);const r=bondOf(p.name,o.name),m=bondOf('You',o.name),t=[...g.bonds.filter(x=>x!==r&&[x.a,x.b].includes(o.name)&&![x.a,x.b].includes(p.name)).map(bystander)].filter(Boolean).join(' ');const k=g.players.indexOf(o),sold=lost(k);return `- ${o.name}, ${d.gender}, ${d.age}. ${d.looks} ${storyOf(o)}${sold?` Wearing now: ${outfit(g,k)}.${sold}`:''}${r&&between(r,p.name,o.name)?` Between you two: ${between(r,p.name,o.name)}`:''}${t?` ${t}`:''}${o.facts.length?' Known: '+o.facts.join(' '):''}`});
   return [
     `You are ${p.name}, a fictional ${c.age}-year-old ${c.gender} at a friendly late-night No-Limit Texas Hold'em game in a living room. Stay in character and never mention being an AI.`,
     `Your looks: ${c.looks} You are wearing now: ${outfit(g,i)}.${lost(i)}`,
@@ -1168,7 +1273,8 @@ function persona(g,p,confess){
     `How you handle your poker face: ${FACES[p.face]}`,
     ['','You have had a drink or two and are a little loose.','You are tipsy. Your poker face slips now and then.','You are drunk. You are blunt and a bit silly, and the truth about your cards and feelings slips out.'][drunk(p)],
     `Also at the table, all adults who know each other:\n${others.join('\n')}\n- ${me}. ${cfg.about} Wearing now: ${outfit(g,0)}.${lost(0)}${g.facts.length?' Known: '+g.facts.join(' '):''}`,
-    tie(p.name)?`Who you are to ${me}, in ${me}'s words: ${tie(p.name)}. Behave like it.`:`You and ${me} are friends.`,
+    between(bondOf(p.name,'You'),p.name,'You')?`Between you and ${me}: ${between(bondOf(p.name,'You'),p.name,'You')}`:`You and ${me} are friends.`,
+    `Nobody here is related to anybody else. Let what is between you and each person show in how you talk to them. Keep a secret one to hints in front of the others unless you choose to let it out. These can change with what gets said tonight.`,
     `You came for the company as much as the cards. You are curious about the others and happy to talk about your own life, making up small everyday details that fit your story.`,
     `House rule: anyone out of chips may sell a piece of clothing to another player, and the piece becomes a chip that can be bet and won. If someone has no cash left and owes less than a piece is worth, it goes in at a "sale price" and stays that cheap for good, which everyone finds ridiculous. Only agree to a sale or a price when the message you are answering says you did; otherwise leave it open. Nobody has to sell, and nobody takes off anything that is not listed as sold. People do feel self-conscious when they are short of clothes, and they joke about it.`,
     `Rules: Reply with only the words ${p.name} says out loud, as short, casual talk between old friends: plain everyday words, contractions, half sentences. Most lines are under fifteen words. Only when someone asks you for a story, or you are telling something from your life, take two to four plain sentences. Never narrate or analyze the game, explain what a bet means, describe the mood, or use metaphors about stories, stages, dances or journeys. If the recent talk contains wordy lines, do not copy their style. No name in front, no quotation marks, no narration. React to what was just said or done. Say something new: never reuse a phrase from the recent talk. The chips, bets and results you are given are correct, so do not contradict them or invent others. ${me} may use a nickname or misspell your name. Never speak for anyone else. Never name your exact cards while a hand is being played. You may comment on a move already made, but never announce a new bet, call or fold; those happen separately. Always react when someone speaks to you. If you would rather not answer in words, reply with only a short action in asterisks, in the third person, such as *glares at ${me}*. Teasing is fine, and so is flirting between adults who are not related. Nothing sexual ever involves anyone under eighteen, including in memories or stories.`
@@ -1379,7 +1485,7 @@ const factsOf=name=>name===(cfg.name||BLANK.name)?g.facts:g.players[seat(name)]?
 function notesPrompt(){
   const me=cfg.name||BLANK.name,who=w=>w==='You'?me:w,older=g.log.filter(l=>l[1]==='chat').slice(0,-g.unread.length||undefined).slice(-4);
   return [{role:'system',content:`You keep the character notes for an ongoing story about friends playing poker. You are given the notes so far and some new talk. List only big, lasting reveals about a person: a marriage, breakup or romance, a new or lost job, something important from their past, a serious confession, a real change in how two people stand with each other. Ignore poker, cards, clothes being sold or won, bluffs, winning and losing, jokes, teasing, sarcasm, compliments, moods, drinks, small talk, and anything already in the notes. Usually there is nothing to add.\n\nAnswer with one line per reveal, at most two, written as Name: one short factual sentence of at most 20 words. The names are ${[...g.players.slice(1).map(p=>p.name),me].join(', ')}. If there is nothing big, answer only NONE.`},
-    {role:'user',content:`Notes so far:\n${g.players.slice(1).map(p=>`${p.name}: ${storyOf(p)}${tie(p.name)?` ${me} describes them as: ${tie(p.name)}.`:''} ${p.facts.join(' ')}`).join('\n')}\n${me}: ${cfg.about} ${g.facts.join(' ')}\n\n${older.length?`Earlier talk, for context only:\n${older.map(l=>`${who(l[2])}: ${l[0]}`).join('\n')}\n\n`:''}New talk:\n${g.unread.map(([w,t])=>`${who(w)}: ${t}`).join('\n')}`}];
+    {role:'user',content:`Notes so far:\n${g.players.slice(1).map(p=>`${p.name}: ${storyOf(p)} ${p.facts.join(' ')}`).join('\n')}\n${me}: ${cfg.about} ${g.facts.join(' ')}\n\n${older.length?`Earlier talk, for context only:\n${older.map(l=>`${who(l[2])}: ${l[0]}`).join('\n')}\n\n`:''}New talk:\n${g.unread.map(([w,t])=>`${who(w)}: ${t}`).join('\n')}`}];
 }
 const wordset=t=>new Set(t.toLowerCase().match(/[a-z0-9']{4,}/g)||[]);
 function sameFact(a,b){const x=wordset(a),y=wordset(b),n=[...x].filter(w=>y.has(w)).length;return n>=.6*Math.min(x.size,y.size)&&n>0}
@@ -1398,8 +1504,11 @@ function readNotes(answer){
 }
 async function takeNotes(signal){
   const n=g.unread.length,mine=night;if(!n)return;
+  const talk=g.unread.map(([w,t])=>`${w==='You'?cfg.name||BLANK.name:w}: ${t}`).join('\n');
   const found=readNotes(await ask(notesPrompt(),150,cfg,signal,.2));
+  let changed=[];try{changed=readBonds(await ask(bondPrompt(talk),120,cfg,signal,.2))}catch(e){} // facts still count if this fails
   if(mine!==night||signal?.aborted)return;
+  changed.forEach(applyBond);
   g.unread=g.unread.slice(n);
   for(const [name,fact] of found){
     const f=factsOf(name);f.push(fact);if(f.length>MAXFACTS)f.shift();
@@ -1462,10 +1571,10 @@ function showTyping(){$('typing').textContent=developing||(typing?typing+' is ty
 // ---- settings screen ----
 function openSettings(first){
   const f=$('settings');f.hidden=false;$('app').inert=true;
-  f.key.value=cfg.key;f.model.value=cfg.model;f.imodel.value=cfg.image||IMAGE;f.talk.value=cfg.talk;f.pname.value=cfg.name;f.about.value=cfg.about;f.clothes.value=cfg.clothes;f.under.value=cfg.under;
+  f.key.value=cfg.key;f.model.value=cfg.model;f.imodel.value=cfg.image||IMAGE;f.romance.value=cfg.romance||'women';f.talk.value=cfg.talk;f.pname.value=cfg.name;f.about.value=cfg.about;f.clothes.value=cfg.clothes;f.under.value=cfg.under;
   $('setnote').textContent='';$('setgo').textContent=first?'Start playing':'Back to the table';f.scrollTop=0;
 }
-function readForm(){const f=$('settings');return {image:f.imodel.value.trim()||IMAGE,key:f.key.value.trim(),model:f.model.value.trim()||MODEL,talk:f.talk.value,name:f.pname.value.trim()||BLANK.name,about:f.about.value.trim(),clothes:f.clothes.value.trim(),under:f.under.value.trim()}}
+function readForm(){const f=$('settings');return {romance:f.romance.value,image:f.imodel.value.trim()||IMAGE,key:f.key.value.trim(),model:f.model.value.trim()||MODEL,talk:f.talk.value,name:f.pname.value.trim()||BLANK.name,about:f.about.value.trim(),clothes:f.clothes.value.trim(),under:f.under.value.trim()}}
 $('settings').onsubmit=e=>{
   e.preventDefault();
   if(underage($('settings').about.value)){$('setnote').textContent='Your character has to be an adult.';toGames=false;return}
@@ -1493,6 +1602,7 @@ $('setmodel').onclick=()=>{$('settings').model.value=MODEL};
 $('gear').onclick=()=>openSettings(false);
 $('say').onsubmit=e=>{e.preventDefault();const t=$('line').value.trim();if(!t)return;$('line').value='';youSay(t)};
 // ---- description card: only what you could see or would know ----
+const TIENOTE='For example, my secret lover or my old bandmate. They will act like it. This goes to OpenRouter, so leave out real details.';
 let shown='';
 function openCard(i){
   const p=g.players[i],f=$('card'),you=i===0;
@@ -1506,8 +1616,14 @@ function openCard(i){
   else{
     const c=CAST.find(x=>x.name===p.name);
     $('cbasic').textContent=`${c.gender[0].toUpperCase()+c.gender.slice(1)}, ${c.age}`;
-    $('clooks').textContent=c.looks;$('cstory').textContent=storyOf(p);$('ctie').value=tie(p.name);
+    $('clooks').textContent=c.looks;$('cstory').textContent=storyOf(p);
   }
+  const mine=g.bonds.filter(r=>[r.a,r.b].includes('You'));
+  const lines=you?mine.map(r=>between(r,'You',r.a==='You'?r.b:r.a))
+    :[between(bondOf('You',p.name),'You',p.name),...g.bonds.filter(r=>[r.a,r.b].includes(p.name)&&![r.a,r.b].includes('You')).map(bystander)];
+  $('cbondhead').textContent=you?'Your ties':'Between people';
+  $('cbondlist').replaceChildren(...lines.filter(Boolean).map(t=>el('div','',t)));$('cbond').hidden=!lines.some(Boolean);
+  $('ctie').value='';$('ctienote').textContent=TIENOTE;
   showFacts(you?g.facts:p.facts);
   showPortrait(you?'':p.name);
   f.hidden=false;$('app').inert=true;$('cdone').focus({preventScroll:true});
@@ -1522,7 +1638,12 @@ function showFacts(list){
 }
 function closeCard(){
   if($('card').hidden)return;
-  if(shown){cfg.ties={...cfg.ties,[shown]:$('ctie').value.trim()};saveCfg()}
+  const typed=$('ctie').value.trim();
+  if(shown&&typed){
+    if(FAMILY.test(typed)||underage(typed)){$('ctienote').textContent='Not used: nobody here is family, and everyone is an adult.';return}
+    let r=bondOf('You',shown);if(!r)g.bonds.push(r={a:'You',b:shown,kind:'typed'});
+    r.now=`To ${cfg.name||BLANK.name}, ${shown} is: ${typed}.`;save();
+  }
   $('card').hidden=true;$('app').inert=false;
 }
 // The seats are redrawn on every move, so look up what is under the finger instead of trusting the tapped element.
@@ -1560,7 +1681,7 @@ function readSave(text){
   const P=d.player||{},player={name:str(P.name,30).trim()||BLANK.name,about:underage(str(P.about,500))?BLANK.about:str(P.about,500),facts:facts(P.facts),
     clothes:typeof P.clothes==='string'?str(P.clothes,300):BLANK.clothes,under:typeof P.under==='string'?str(P.under,40):BLANK.under,
     ties:Object.fromEntries(NAMES.map(n=>[n,str(P.ties?.[n],80)]).filter(x=>x[1]))};
-  return {saved:new Date(d.saved),chars,player,game:readGame(d.game,chars,player,int,str)};
+  return {saved:new Date(d.saved),chars,player,bonds:cleanBonds(d.game?.bonds,names),game:readGame(d.game,chars,player,int,str)};
 }
 // The table itself. Returns null if it can't be continued; the characters can still be used.
 function readGame(G,chars,player,int,str){
@@ -1578,6 +1699,7 @@ function readGame(G,chars,player,int,str){
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
       log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:[])])};
     if(G.short)g.short=true;
+    if(G.bonds)g.bonds=cleanBonds(G.bonds,chars.map(c=>c.name));
     colorize(chars.map(c=>c.name));
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;
     if(Array.isArray(G.wear)&&G.wear.length){
@@ -1598,11 +1720,11 @@ function readGame(G,chars,player,int,str){
   }catch(e){return null}
 }
 // Fresh chips. With a list of characters, those five come back with their traits and history.
-function fresh(chars,facts,unread,kept){
+function fresh(chars,facts,unread,kept,bonds){
   toEnd=true;resetTalk();clearTimeout(timer);
   const next=newGame();
   if(chars)chars.forEach((c,k)=>Object.assign(next.players[k+1],structuredClone(c)));
-  g=next;dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
+  g=next;if(bonds?.length)g.bonds=cleanBonds(bonds,g.players.slice(1).map(p=>p.name));dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
   say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();paintPeople();
 }
 let opened=null;
@@ -1639,14 +1761,14 @@ $('gfile').onchange=async e=>{
 };
 function usePlayer(p){cfg={...cfg,name:p.name,about:p.about,ties:p.ties,clothes:p.clothes,under:p.under};saveCfg()}
 $('gcontinue').onclick=()=>{usePlayer(opened.player);resetTalk();clearTimeout(timer);g=opened.game;deal(g);toEnd=true;closeGames();step();paintPeople()};
-$('greuse').onclick=()=>{usePlayer(opened.player);closeGames();fresh(opened.chars,opened.player.facts,opened.game?.unread,souvenirs(opened.game))};
+$('greuse').onclick=()=>{usePlayer(opened.player);closeGames();fresh(opened.chars,opened.player.facts,opened.game?.unread,souvenirs(opened.game),opened.bonds)};
 // Starting over throws the current table away, so these ask for a second tap.
 function twice(id,run){
   const b=$(id),label=b.textContent;let t;
   b.onclick=()=>{if(b.dataset.armed){clearTimeout(t);delete b.dataset.armed;b.textContent=label;run();return}
     b.dataset.armed=1;b.textContent='Tap again to end this game';t=setTimeout(()=>{delete b.dataset.armed;b.textContent=label},4000)};
 }
-twice('gsame',()=>{closeGames();fresh(g.players.slice(1).map(person),g.facts,g.unread,souvenirs(g))});
+twice('gsame',()=>{closeGames();fresh(g.players.slice(1).map(person),g.facts,g.unread,souvenirs(g),g.bonds)});
 twice('gnew',()=>{closeGames();fresh(null,g.facts)});
 $('games').onsubmit=e=>{e.preventDefault();closeGames()};
 addEventListener('resize',()=>{const l=$('log');l.scrollTop=l.scrollHeight});
