@@ -9,7 +9,7 @@ A personal, just-for-fun No-Limit Texas Hold’em game for a Pixel 8: you agains
 - Three on a couch and two in armchairs, around a low coffee table.
 - A fixed box shows the cards. A scrolling chat shows the talk, plus pictures when you tap for one.
 - Built as a web app that runs in Chrome on the phone.
-- Each seat shows cash, the last move, dealer and blind tags, and any clothing the player holds as chips, with its value.
+- Each seat shows cash, the last move and dealer and blind tags. Clothing held as chips is listed only on the person's card.
 - Each person has a color, used for their name and everything they say. Tap a name for a card with their looks, clothes, public story and what has come out about them, never their hidden traits or secret.
 - The card also has "Who they are to you", such as "my old bandmate". The characters act on it, and it carries into later games.
 

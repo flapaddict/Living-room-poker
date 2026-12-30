@@ -41,7 +41,6 @@ button:disabled{opacity:.4}
 #card #cdone{width:100%;min-height:46px}
 .fact{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .fact button{min-height:40px;padding-inline:10px;flex:none}
-.seat .holds{grid-column:1/-1;font-size:12px;line-height:16px;padding-bottom:3px;color:#e8d3b0;white-space:normal}
 #potwear{font-size:12px;line-height:16px;color:#e8d3b0;padding:0 6px}
 .pieces{display:flex;gap:6px;align-items:center;overflow-x:auto}
 .pieces button{flex:none;min-height:42px;padding-inline:10px}
@@ -505,7 +504,6 @@ function render(){
     else if(p.cards.length&&!p.folded)hole.append(el('span','back'),el('span','back'));
     line.dataset.i=i;
     line.append(named(i,p.name),hole,el('span','stack',gone?'out':'$'+cashOf(g,i)),el('span','act',p.last+(p.bet?' $'+p.bet:'')));
-    const has=held(g,i);if(has.length)line.append(el('span','holds',`+ ${has.length} piece${has.length>1?'s':''} to bet, $${worthSum(has)}: ${has.map(w=>`${pieceName(g,w)} $${w.value}`).join(', ')}`));
     return line;
   }));
   $('pot').textContent=g.street==='idle'?'':'Pot $'+pot(g);
