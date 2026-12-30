@@ -85,6 +85,7 @@ button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
 #controls{position:relative;display:flex;flex-direction:column;gap:4px}
 .btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 .deal{grid-template-columns:3fr 1fr;gap:14px}
+.deal.one{grid-template-columns:1fr}
 .btns button{min-height:28px;padding-block:3px}
 .quick button{min-height:23px;padding:1px 4px;font-size:12px}
 input[type=range]{width:100%;height:34px;accent-color:var(--brass);margin:0}
@@ -300,7 +301,7 @@ function startHand(g){
     const dist=i=>(i-g.orbit+6)%6;
     if(dist(g.button)<=dist(prev)){g.level++;const [s,b]=blinds(g);say(g,`Blinds go up to $${s}/$${b}.`,'note')}
   }
-  g.hand++;g.board=[];g.result=null;g.street='preflop';
+  g.hand++;g.board=[];g.result=null;g.hold=false;g.street='preflop';
   g.deck=shuffle([...Array(52).keys()]);
   for(const p of g.players){p.cards=seated(p)?[g.deck.pop(),g.deck.pop()]:[];p.folded=!seated(p);p.bet=p.total=p.aggr=0;p.acted=false;p.last=''}
   const [sb,bb]=blinds(g);
@@ -316,12 +317,18 @@ function startHand(g){
   return true;
 }
 const needs=(g,p)=>canAct(p)&&(!p.acted||p.bet<g.currentBet);
+// Once someone is all in, the game stops after every action and every card until you press Continue.
+const hot=g=>live(g).some(p=>!p.stack);
 function advance(g,from){
   if(live(g).length===1)return finish(g);
   const actors=g.players.filter(canAct);
   const moot=actors.length===0||(actors.length===1&&actors[0].bet>=Math.max(...live(g).map(p=>p.bet)));
   const n=moot?-1:nextSeat(g,from,p=>needs(g,p));
-  if(n>=0){g.turn=n;return}
+  if(n>=0){g.turn=n;if(hot(g))g.hold=true;return}
+  if(hot(g)){g.turn=-1;g.hold=true;return}
+  dealStreet(g);
+}
+function dealStreet(g){
   if(g.street==='river')return finish(g);
   const next={preflop:['flop',3],flop:['turn',1],turn:['river',1]}[g.street];
   g.street=next[0];
@@ -396,7 +403,7 @@ function finish(g){
   g.players.forEach((p,i)=>{const won=p.stack-before[i];if(won>0){const net=won-p.total;if(net>0)say(g,`${p.name} ${i?'wins':'win'} $${won}.`,'win');else say(g,`$${won} goes back to ${i?p.name:'you'}.`)}});
   settleWear(g,start);
   g.players.forEach((p,i)=>{if(p.total&&!p.stack)say(g,`${p.name} ${i?'is':'are'} out of chips.`,'note')});
-  g.result={show};g.street='idle';g.turn=-1;
+  g.result={show,big:show&&g.players.some(p=>p.total&&!p.folded&&before[g.players.indexOf(p)]===0)};g.hold=false;g.street='idle';g.turn=-1;
   for(const p of g.players){p.total=0;p.bet=0}
 }
 
@@ -654,10 +661,15 @@ let itemsOpen=false;
 function controls(){
   const c=$('controls');c.replaceChildren();
   if(g.offer?.t==='scene'){
-    c.append(el('p','offer',`${g.players[g.offer.b].name} is bargaining for ${g.players[g.offer.s].name}'s ${g.offer.item}. Join in, or skip ahead.`),row('',btn('Seal the deal',()=>{queue=queue.filter(j=>j.after!==sealScene);sealScene()})));return;
+    const o=g.offer,more=o.beats?.length;
+    c.append(el('p','offer',`${g.players[o.b].name} is bargaining for ${g.players[o.s].name}'s ${o.item}.`),row('deal one',btn(more?'Continue':'Seal the deal',()=>{if(g.offer.beats?.length){toEnd=true;nextBeat();save();controls()}else sealScene()},'primary')));return;
   }
   if(g.offer&&(!chatOn()||g.offer.buttons)){offerCard(c);return}
   if(chatOn()&&dealStrip(c))return;
+  if(g.hold&&g.street!=='idle'){
+    const all=live(g).filter(p=>!p.stack).map(p=>p.name);
+    c.append(el('p','offer',`${all.join(' and ')} ${all.length>1||all[0]==='You'?'are':'is'} all in.`),row('deal one',btn('Continue',proceed,'primary')));return;
+  }
   if(g.street==='idle'){
     const left=g.players.filter(p=>p.stack>0);
     if(left.length<2){
@@ -702,9 +714,10 @@ function controls(){
   c.append(row('quick',btn('Minimum',()=>set(L.minTo)),btn('½ pot',()=>set(g.currentBet+full/2)),btn('Pot',()=>set(g.currentBet+full)),item,btn(picked&&L.maxTo<me.bet+me.stack?'Most':'All in',()=>set(L.maxTo))),slider,row('',fold,call,raise));
   label();
 }
+function proceed(){g.hold=false;toEnd=true;if(g.street!=='idle'&&g.turn<0)dealStreet(g);step()}
 function step(){
   clearTimeout(timer);market(g);remark();save();render();pump();
-  if(g.street!=='idle'&&g.turn>0&&!g.offer){
+  if(g.street!=='idle'&&g.turn>0&&!g.offer&&!g.hold){
     // give a comment on the last move a moment to arrive before the next one
     let held=0;const move=()=>{if(busy&&!document.hidden&&held++<15){timer=setTimeout(move,150);return}if(!sellMidHand(g,g.turn)){const d=decide(g,g.turn);act(g,d[0],d[1],flair(g,g.turn,d))}step()};
     timer=setTimeout(move,g.undo&&g.undo.at===moment()?4000:g.players[0].folded?450:900); // time to undo a misread deal
@@ -846,7 +859,7 @@ function colorize(names){
 // Prices and yes-or-no are decided here, in code. Computer characters have no underwear in the list at all, so they can never sell it.
 const worn=(g,i)=>g.wear.filter(w=>w.of===i&&w.at===i&&!w.off);
 // Only pieces that show skin when they come off can be sold. Shoes, socks, jewellery, hats and the like stay on.
-const TRIMMING=/(bracelet|watch|ring|necklace|pendant|chain|anklet|choker|shoe|boot|sneaker|loafer|sandal|heel|slipper|pump|sock|stocking|tights|headband|hat|cap|beanie|glasses|scarf|belt|glove|tie|clip|bow|sunglasses)(e?s)?$/i;
+const TRIMMING=/(bracelet|watch|ring|necklace|pendant|chain|anklet|choker|shoe|boot|sneaker|loafer|sandal|heel|slipper|pump|sock|stocking|warmer|headband|hat|cap|beanie|glasses|scarf|belt|glove|tie|clip|bow|sunglasses)(e?s)?$/i;
 const noun=w=>w.item.toLowerCase().replace(/\b(with|on|and)\b.*/,'').split(/[^a-z]+/).filter(Boolean).at(-1)||'';
 // How far out a top layer sits. A jacket over a shirt shows nothing, so only the innermost one is for sale.
 const layer=w=>/jacket|blazer|cardigan|coat|vest|bolero/i.test(noun(w))?3:/sweater|sweatshirt|hoodie|pullover|flannel/i.test(w.item)?2:/shirt|blouse|top|dress|polo|tank|tee|^t$|henley|camisole|tunic|jersey/i.test(noun(w))?1:0;
@@ -882,7 +895,7 @@ const tens=n=>Math.max(50,Math.round(n/10)*10);
 function sale(g,w,buyer,price){
   const s=w.of,depth=layer(w);w.at=buyer;w.value=price;g.players[s].stack+=price; // the buyer swaps cash for a chip worth the same
   if(depth)for(const x of worn(g,s))if(layer(x)>depth)x.off=true; // whatever was over it comes off too
-  if(g.street==='idle')g.firstSale=true;
+  if(!soldBefore(g,s))g.sold=[...(g.sold||[]),s];
   say(g,s?buyer?`${g.players[s].name} sells ${g.players[buyer].name} the ${w.item} for $${price}.`:`${g.players[s].name} sells you the ${w.item} for $${price}.`:`You sell ${g.players[buyer].name} the ${w.item} for $${price}.`,'sale');
   afterglow(s,buyer,w,price);
   if(!w.last&&downTo(g,s))say(g,s?`${g.players[s].name} is down to underwear.`:worn(g,0).length?'You are down to underwear.':'You have nothing left on.','sale');
@@ -927,8 +940,8 @@ function visit(g,job){
     return;
   }
   if(p.stack||p.quit)return;
-  if(!job.s){if(!g.firstSale&&chatOn()&&firstBust(g,0))return;if(sellable(g,0).length&&g.players.some((q,i)=>i&&cashOf(g,i)>=50))g.offer={t:'sell'};return}
-  if(!g.firstSale&&chatOn()&&firstBust(g,job.s))return;
+  if(!job.s){if(!soldBefore(g,0)&&chatOn()&&firstBust(g,0))return;if(sellable(g,0).length&&g.players.some((q,i)=>i&&cashOf(g,i)>=50))g.offer={t:'sell'};return}
+  if(!soldBefore(g,job.s)&&chatOn()&&firstBust(g,job.s))return;
   const items=sellable(g,job.s);
   if(!items.length){p.quit=true;say(g,`${p.name} has nothing left to sell, and settles in to watch.`,'sale');return}
   if(Math.random()<NOTHANKS[items.length<2?'few':'many'][p.risk??2]){p.quit=true;say(g,`${p.name} would rather not sell anything else, and settles in to watch.`,'sale');return}
@@ -940,12 +953,12 @@ function visit(g,job){
 function others(g,w,ask){
   if(g.street!=='idle'){ // you said no in the middle of a hand
     const low=tens(ask*.7),j=buyers(g,w.of,low).find(j=>j);
-    if(j)sale(g,w,j,Math.min(cashOf(g,j),w.worth==='minor'?low:ask));else say(g,`Nobody buys ${owner(w)} ${w.item}.`,'sale');
+    if(j)(chatOn()?dealScene(g,w.of,j,w,Math.min(cashOf(g,j),w.worth==='minor'?low:ask)):sale(g,w,j,Math.min(cashOf(g,j),w.worth==='minor'?low:ask)));else say(g,`Nobody buys ${owner(w)} ${w.item}.`,'sale');
     return;
   }
   const rich=n=>shuffle([1,2,3,4,5].filter(i=>i!==w.of&&cashOf(g,i)>=n)),low=tens(ask*(w.worth==='minor'?.5:.7)+rnd(5)*10);
   const a=rich(ask+2*blinds(g)[1]).find(()=>Math.random()<.8),b=a||rich(low)[0];
-  if(b)sale(g,w,b,a&&w.worth!=='minor'?ask:low);
+  if(b){const price=a&&w.worth!=='minor'?ask:low;if(chatOn())dealScene(g,w.of,b,w,price);else sale(g,w,b,price)}
   else if(!g.players[w.of].asked){g.players[w.of].asked=true;say(g,`${g.players[w.of].name} offers the ${w.item}, but nobody buys.`,'sale')}
 }
 // The first time someone runs out of chips, whoever beat them makes a scene of buying a piece.
@@ -956,43 +969,61 @@ function twist(){
   cfg.twists=[...(left.length?used:[]),i];saveCfg();return `${TWISTS[i]}, proposed ${pick(STYLES)}`;
 }
 const beaten=()=>g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>l[1]==='win').map(l=>l[0].startsWith('You ')?0:seat(l[0].split(' ')[0]));
-const sceneLine=(i,why,to,more)=>queue.push({i,off:true,keep:true,long:true,why:`${why} ${FLIRT(to)}`,...more});
+const soldBefore=(g,i)=>(g.sold||[]).includes(i);
+// A deal is talked through a line at a time: the next line waits for Continue, so you can read and answer.
+function nextBeat(){
+  const b=g.offer?.beats?.shift();if(!b)return;
+  queue.push({i:b.i,off:true,keep:true,long:true,beat:true,idea:b.idea,why:`${b.why} ${FLIRT(b.to)}`});pauseUntil=0;pump();
+}
+// s sells to b (0 is you). Someone's first sale of the night is a big scene. Later ones are shorter, but never silent.
+function dealScene(g,s,b,w,price){
+  const me=cfg.name||BLANK.name,name=i=>i?g.players[i].name:me,L=name(s),W=name(b),first=!soldBefore(g,s),broke=!g.players[s].stack;
+  const by=shuffle([1,2,3,4,5].filter(i=>i!==s&&i!==b))[0],line=(i,why,to,idea)=>({i,why,to,...(idea?{idea:true}:{})});
+  const why=broke?'just ran out of chips':'is short of chips in the middle of a hand';
+  const old=(cfg.ideas||[]).length?` Never repeat anything like these from other nights: ${cfg.ideas.join(' / ')}`:'';
+  const invent=first?`Invent your own provocative, unexpected terms nobody at this table would see coming, sparked by this: ${twist()}.${old}`:'';
+  let beats;
+  if(!b){
+    g.offer={t:'buy',s,item:w.item,price,floor:floorFor(w,price),mid:g.street!=='idle',said:true};
+    beats=first?[
+      line(s,`You ${why}, and this is the first time tonight you would have to give up clothing. To stay in it would be your ${w.item}, to ${me}, for $${price}. You really do not want to: stall, blush, protest and try to wriggle out of it. Say the number. Nothing is agreed yet.`,me),
+      line(by,`${L} has to part with the ${w.item} for the first time tonight, and ${me} can buy it. Tell ${me} the terms they should demand. ${invent}`,me,true),
+      line(s,`${name(by)} just suggested terms for your ${w.item}. React with real reluctance, though you know you have little choice. Nothing is agreed yet.`,me)
+    ]:[line(s,`You ${why}, and have to offer ${me} your ${w.item} for $${price}. You hate to lose more: hesitate, grumble, blush. Say the number. Nothing is agreed yet.`,me)];
+  }else if(!s){
+    g.offer={t:'sell',s:b,item:w.item,price,max:Math.min(cashOf(g,b),tens(price*1.3)),mid:g.street!=='idle',said:true};
+    beats=first?[
+      line(b,`${me} ${why} and it is their first time tonight. Offer $${price} for their ${w.item}, with conditions. ${invent} Say the number and the terms, and enjoy their face. Nothing is agreed until ${me} says yes.`,me,true),
+      line(by,`${W} wants ${me}'s ${w.item} and ${me} has not agreed yet. You are loving this. Goad ${me} into it and add a wicked detail of your own.`,me)
+    ]:[line(b,`${me} ${why} again. Offer $${price} for their ${w.item}, gloating. Say the number. Nothing is agreed until ${me} says yes.`,me)];
+  }else{
+    g.offer={t:'scene',s,b,item:w.item,price,said:true};
+    beats=first?[
+      line(b,`${L} ${why}, for the first time tonight. Offer $${price} for their ${w.item}, with conditions. ${invent} Say the number and the terms.`,L,true),
+      line(s,`${W} just made that offer for your ${w.item}. You really do not want to: refuse at first, blush, stall, bargain about the terms. Do not agree yet.`,W),
+      line(by,`${W} wants ${L}'s ${w.item} and ${L} is holding out. You are loving this. Goad ${L} into it and add a wicked detail of your own.`,L),
+      line(b,`${L} is squirming. Press them: they need the chips, everyone is watching, and you are going to enjoy this. Do not back down on the terms.`,L),
+      line(s,`You give in. Agree to sell ${W} your ${w.item} for $${price}, with visible reluctance, and start doing what the terms ask.`,W)
+    ]:[
+      line(b,`${L} ${why} again. Offer $${price} for their ${w.item}, gloating that there is less of them to hide behind every time.`,L),
+      line(s,`${W} just offered $${price} for your ${w.item}. You do not want to lose more: protest and drag your feet, then give in.`,W)
+    ];
+  }
+  g.offer.beats=beats;g.partner=g.players[s?s:b].name;
+  if(first)say(g,broke?`${s?L+' is':'You are'} out of chips for the first time tonight.`:`${s?L+' needs':'You need'} chips, and something has to come off for the first time tonight.`,'sale');
+  nextBeat();
+}
 function firstBust(g,s){
   const items=sellable(g,s).filter(w=>!w.last);if(!items.length)return false;
-  const w=pick(items),ask=askFor(w),me=cfg.name||BLANK.name,name=i=>i?g.players[i].name:me,won=beaten().filter(i=>i!==s&&i>=0);
+  const w=pick(items),ask=askFor(w),won=beaten().filter(i=>i!==s&&i>=0);
   const rich=[1,2,3,4,5].filter(i=>i!==s&&cashOf(g,i)>=50).sort((a,b)=>cashOf(g,b)-cashOf(g,a));
   const youBuy=s&&won.includes(0)&&cashOf(g,0)>=tens(ask*.7),b=youBuy?0:won.find(i=>i&&rich.includes(i))??rich[0];
   if(b===undefined)return false;
-  const L=name(s),W=name(b),price=youBuy?ask:Math.min(cashOf(g,b),ask),idea=twist();
-  const old=(cfg.ideas||[]).length?` Never repeat anything like these from other nights: ${cfg.ideas.join(' / ')}`:'';
-  const note=t=>{cfg.ideas=[...(cfg.ideas||[]),t.slice(0,140)].slice(-5);saveCfg()};
-  const invent=`Invent your own provocative, unexpected terms nobody at this table would see coming, sparked by this: ${idea}.${old}`;
-  const by=shuffle([1,2,3,4,5].filter(i=>i!==s&&i!==b))[0];
-  const egg=()=>sceneLine(by,`${L} is out of chips and ${W} wants their ${w.item}. You are loving this. Goad ${L} into it and add a wicked detail of your own.`,L);
-  g.partner=g.players[b||s].name;
-  say(g,`${s?L+' is':'You are'} out of chips for the first time tonight.`,'sale');
-  if(youBuy){
-    g.offer={t:'buy',s,item:w.item,price,floor:floorFor(w,ask),said:true};
-    sceneLine(s,`You just lost everything, and ${me} is the one who beat you. To stay in you would have to give up your ${w.item} for $${price}. You really do not want to: stall, blush, protest and try to wriggle out of it. Say the number. Nothing is agreed yet.`,me);
-    sceneLine(by,`${L} is out of chips and ${me} beat them. Tell ${me} the terms they should demand for the ${w.item}. ${invent}`,me,{after:note});
-    sceneLine(s,`${g.players[by].name} just suggested terms for your ${w.item}. React with real reluctance, but you are starting to give in. Nothing is agreed yet.`,me);
-  }else if(!s){
-    g.offer={t:'sell',s:b,item:w.item,price,max:Math.min(cashOf(g,b),tens(ask*1.3)),said:true};
-    sceneLine(b,`${me} just ran out of chips and you beat them. Offer $${price} for their ${w.item}, with conditions. ${invent} Say the number and the terms, and enjoy their face. Nothing is agreed until ${me} says yes.`,me,{after:note});
-    egg();
-  }else{
-    g.offer={t:'scene',s,b,item:w.item,price,said:true};
-    sceneLine(b,`${L} just ran out of chips and you beat them. Offer $${price} for their ${w.item}, with conditions. ${invent} Say the number and the terms.`,L,{after:note});
-    sceneLine(s,`${W} just made that offer for your ${w.item}. You really do not want to: refuse at first, blush, stall, bargain about the terms. Do not agree yet.`,W);
-    egg();
-    sceneLine(b,`${L} is squirming. Press them. Remind them they have no chips, everyone is watching, and you are going to enjoy this. Do not back down on the terms.`,L);
-    sceneLine(s,`You give in. Agree to sell ${W} your ${w.item} for $${price}, with visible reluctance, and start doing what the terms ask.`,W,{after:sealScene});
-  }
-  return true;
+  dealScene(g,s,b,w,youBuy?ask:Math.min(cashOf(g,b),ask));return true;
 }
 function sealScene(){
   const o=g.offer;if(o?.t!=='scene')return;
-  g.offer=null;sale(g,pieceIn(o),o.b,o.price);toEnd=true;step();
+  const w=pieceIn(o);g.offer=null;if(w&&w.at===w.of)sale(g,w,o.b,Math.min(cashOf(g,o.b),o.price));toEnd=true;step();
 }
 // Runs once after each hand, stopping whenever something needs your answer.
 function market(g){
@@ -1025,8 +1056,9 @@ function sellMidHand(g,i){
   const w=nextToSell(g,i),ask=askFor(w),low=tens(ask*.7),who=buyers(g,i,low);
   if(!who.length)return false;
   if(short>300)p.sellKey=''; // may need to sell more than one piece
-  if(who.includes(0)&&(g.players[0].folded||who.length===1)){g.offer={t:'buy',s:i,item:w.item,price:ask,floor:floorFor(w,ask),mid:true};p.sellKey=key;return true}
-  const j=who.find(j=>j);sale(g,w,j,cashOf(g,j)>=ask&&w.worth!=='minor'?ask:Math.min(cashOf(g,j),low));return true;
+  if(who.includes(0)&&(g.players[0].folded||who.length===1)){if(chatOn())dealScene(g,i,0,w,ask);else g.offer={t:'buy',s:i,item:w.item,price:ask,floor:floorFor(w,ask),mid:true};p.sellKey=key;return true}
+  const j=who.find(j=>j),price=cashOf(g,j)>=ask&&w.worth!=='minor'?ask:Math.min(cashOf(g,j),low);
+  if(chatOn())dealScene(g,i,j,w,price);else sale(g,w,j,price);return true;
 }
 
 const TASKS=['tell the table an embarrassing story','sing a line of a song','give everyone here a compliment','admit who the best player at the table is','top up everyone\'s drinks','do your best impression of someone here'];
@@ -1049,7 +1081,7 @@ function openOffer(){
   o.said=true;
   if(!o.s){const s=speaker([]);voice(s,`${me} just ran out of chips. By the house rules they can sell a piece of clothing to stay in. Tease them about which piece it will be. They are wearing: ${outfit(g,0)}. Do not name a price.`);return}
   g.partner=g.players[o.s].name;
-  voice(o.s,o.t==='buy'?`You ${o.mid?'are short of chips in the middle of a hand you like':'are out of chips'}, so you offer to sell ${me} your ${o.item} for $${o.price}. Make the offer to ${me} and say that number. Nothing is agreed yet.`
+  voice(o.s,o.t==='buy'?`You ${o.mid?'are short of chips in the middle of a hand you like':'are out of chips'}, so you offer to sell ${me} your ${o.item} for $${o.price}. Make the offer to ${me} and say that number, reluctantly: you hate to lose it and it shows. Nothing is agreed yet.`
     :o.t==='back'?`${me} has your ${o.item}. You want it back and offer $${o.price}; say that number. Nothing is agreed yet.`
     :`${me} asks for their ${o.item} back. You would do it for $${o.price}; say that number.${o.task?` First, ${me} has to ${o.task}; say that too.`:''} Nothing is agreed yet.`);
 }
@@ -1159,30 +1191,24 @@ const offerText=o=>{const me=cfg.name||BLANK.name,n=g.players[o.s].name;if(o.t==
 
 // Has a character say something about a deal. The outcome is already decided, and they are told to match it.
 function voice(i,what,to){queue.push({i,mine:true,off:true,why:`${what} ${FLIRT(to||cfg.name||BLANK.name)}`})}
-// Two computer characters who just made a deal always have a word about it.
+// Buying a piece back gets a word from one of the two.
 function banter(a,b,what){
   if(!chatOn()||!a||!b)return;
-  const A=g.players[a].name,B=g.players[b].name;
-  queue.push({i:a,off:true,keep:true,why:`${what} Say something to ${B} as it changes hands. ${FLIRT(B)}`},{i:b,off:true,keep:true,why:`${what} Answer ${A}, who just spoke to you about it. ${FLIRT(A)}`});
+  const [i,j]=Math.random()<.5?[a,b]:[b,a],J=g.players[j].name;
+  queue.push({i,off:true,keep:true,why:`${what} Say something to ${J} about it. ${FLIRT(J)}`});
 }
-// Every sale gets plenty of talk afterwards.
+// A sale between two characters gets one line now, and the teasing carries on over the next few actions.
 function afterglow(s,b,w,price){
-  if(!chatOn())return;
-  const me=cfg.name||BLANK.name,name=i=>i?g.players[i].name:me,S=name(s),B=name(b),others=shuffle([1,2,3,4,5].filter(i=>i!==s&&i!==b));
-  const what=`${S} just gave up the ${w.item} to ${B} for $${price}, and is left wearing: ${outfit(g,s)}.`;
-  const line=(i,why,to)=>queue.push({i,off:true,keep:true,why:`${what} ${why} ${FLIRT(to)}`});
-  if(s&&b){
-    line(b,`You won. Gloat to ${S} as it changes hands.`,S);
-    line(s,`Answer ${B}, flustered and feeling it.`,B);
-  }
-  if(others[0])line(others[0],`Pile on: tease ${S} about what is showing now.`,S);
-  if(others[1])line(others[1],Math.random()<.5?`Tease ${S}, and say what you would like to win off them next.`:`Needle ${B} or ${S} about how much they both enjoyed that.`,S);
+  g.tease=3;
+  if(!chatOn()||!s||!b)return;
+  const S=g.players[s].name,B=g.players[b].name,gloat=Math.random()<.6;
+  queue.push({i:gloat?b:s,off:true,keep:true,why:`${S} just gave up the ${w.item} to ${B} for $${price}, and is left wearing: ${outfit(g,s)}. ${gloat?`You won. Gloat to ${S} as it changes hands.`:`React to handing it over, flustered and feeling it.`} ${FLIRT(gloat?S:B)}`});
 }
 // The sale price rule always gets a laugh.
 function joke(){
   const what=g.gag;g.gag=null;if(!what||!chatOn())return;
-  const a=speaker([]),b=speaker([a]),why=`The sale price rule just happened: someone had no cash left and owed less than a piece of clothing was worth, so ${third(what)} is marked down for good, like something on a clearance rack.`;
-  queue.push({i:a,off:true,keep:true,brief:true,why:`${why} Make fun of this silly rule, or of whoever owns or bet the piece.`},{i:b,off:true,keep:true,brief:true,why:`${why} ${g.players[a].name} just joked about it. Add your own joke.`});
+  if(queue.length)return;
+  queue.push({i:speaker([]),off:true,keep:true,brief:true,why:`The sale price rule just happened: someone had no cash left and owed less than a piece of clothing was worth, so ${third(what)} is marked down for good, like something on a clearance rack. Make fun of this silly rule, or of whoever owns or bet the piece.`});
 }
 const pieceIn=o=>g.wear.find(w=>w.item===o.item&&w.of===(o.t==='sell'||o.t==='mine'?0:o.s));
 function snapshot(){return JSON.stringify({wear:g.wear,stacks:g.players.map(p=>p.stack),quit:g.players.map(p=>!!p.quit)})}
@@ -1190,7 +1216,7 @@ const moment=()=>[g.hand,g.street,g.turn,pot(g),g.wear.map(w=>w.at).join('')].jo
 function agree(o,price){
   const me=cfg.name||BLANK.name,w=pieceIn(o),before=snapshot(),n=g.players[o.s].name,left=()=>outfit(g,o.s);
   g.offer=null;g.players[0].quit=false;
-  if(o.t==='buy'){g.players[o.s].quit=false;sale(g,w,0,price);voice(o.s,`You and ${me} just agreed: you sold ${me} your ${o.item} for $${price}, and you are taking it off and handing it over now. You are left wearing: ${left()}.`)}
+  if(o.t==='buy'){g.players[o.s].quit=false;sale(g,w,0,price);voice(o.s,`You and ${me} just agreed: you sold ${me} your ${o.item} for $${price}, and you are taking it off and handing it over now, slowly and with obvious reluctance. You are left wearing: ${left()}.`)}
   if(o.t==='sell'){sale(g,w,o.s,price);voice(o.s,`You and ${me} just agreed: you bought ${me}'s ${o.item} for $${price}, and ${me} is handing it to you now. ${me} is left wearing: ${outfit(g,0)}.`)}
   if(o.t==='back'){buyBack(g,w,price);voice(o.s,`You and ${me} just agreed: you bought back your own ${o.item} for $${price}, and you are putting it on again.`)}
   if(o.t==='mine'){buyBack(g,w,price);voice(o.s,`You and ${me} just agreed: you gave ${me} back their ${o.item} for $${price}.${o.task?` Before that, ${me} did what you asked: ${o.task}. React to how that went.`:''}`)}
@@ -1224,8 +1250,8 @@ function passDeal(spoken){
     if(o.s)g.offer={t:'sell',said:true}; // turning down one buyer is not sitting out
     else{g.players[0].quit=true;if(!spoken)say(g,'You sit out for now and keep your place on the couch.','sale')}
   }
-  if(o.s&&spoken)voice(o.s,`${me} turned down the deal over the ${o.item}. Nothing is sold. React playfully.`);
   if(o.t==='buy')leftOver(o);
+  if(o.s&&spoken&&!g.offer?.beats)voice(o.s,`${me} turned down the deal over the ${o.item}. Nothing is sold. React playfully.`);
 }
 const floorFor=(w,ask)=>tens(ask*{minor:.6,standard:.8,major:.9}[w.worth]);
 const pickBuyer=(who,n)=>who>0&&cashOf(g,who)>=n?who:(g.street==='idle'?shuffle([1,2,3,4,5].filter(j=>cashOf(g,j)>=n)):buyers(g,0,n).filter(j=>j))[0];
@@ -1250,7 +1276,7 @@ function carryOut(d,t){
     const ask=p.quit?tens(askFor(w)*1.1):askFor(w);
     if(g.offer?.t==='buy'&&g.offer.s!==s)passDeal();
     g.offer={t:'buy',s,item:w.item,price:ask,floor:floorFor(w,ask),mid:g.street!=='idle',said:true};
-    if(d.price)haggle(g.offer,d.price);else voice(s,`${me} asks what it would take to buy your ${w.item}. Your price is $${ask}; say that number. Nothing is agreed yet.`);
+    if(d.price)haggle(g.offer,d.price);else voice(s,`${me} asks what it would take to buy your ${w.item}.${soldBefore(g,s)?'':' Nobody has asked you to take anything off yet tonight, so this is a big moment.'} You are very reluctant: hesitate and blush before naming your price, $${ask}. Nothing is agreed yet.`);
     return true;
   }
   if(d.act==='SELL'){
@@ -1311,7 +1337,7 @@ function dealStrip(c){
   c.append(el('p','offer',!o.s?'You are out of chips. Offer someone a piece of your clothing in the chat, or sit out.'
     :(o.t==='buy'?`${n}'s ${o.item} is on offer for $${o.price}. You have $${cash} in cash.`:o.t==='sell'?`${n} offers $${o.price} for your ${o.item}.`:o.t==='back'?`${n} offers $${o.price} to get the ${o.item} back.`:`${n} wants $${o.price} for your ${o.item}${o.task&&!o.did?`, and you have to ${o.task}`:''}. You have $${cash} in cash.`)+' Answer in the chat.'));
   const waits=!(o.t==='sell'&&o.mid);
-  c.append(row('',btn(!o.s?'Sit out':o.t==='sell'?'Drop it':'Pass',()=>{passDeal();toEnd=true;step()}),btn('Use buttons',()=>{o.buttons=true;step()})));
+  c.append(row('',...(o.beats?.length?[btn('Continue',()=>{toEnd=true;nextBeat();save();controls()},'primary')]:[]),btn(!o.s?'Sit out':o.t==='sell'?'Drop it':'Pass',()=>{passDeal();toEnd=true;step()}),btn('Use buttons',()=>{o.buttons=true;step()})));
   return waits;
 }
 
@@ -1491,7 +1517,7 @@ function youSay(text){
     let who=g.players.map((p,i)=>i).filter(i=>i&&hail(text,g.players[i].name)),to=who.length>0;
     if(!to&&/\b(everyone|everybody|all of you|you all|y'all|guys|folks)\b/i.test(text)){g.partner='';while(who.length<3)who.push(speaker(who))}
     else if(!to&&was&&(was.owed||g.asked||Math.random()<(/\?|\byou/i.test(text)?.9:.5))){who=[was.i];to=true}
-    if(!who.length){who=[speaker([])];if(Math.random()<.35)who.push(speaker(who))}
+    if(!who.length)who=[speaker([])];
     g.asked=false;if(to||who.length<3)g.partner=g.players[who[0]].name;
     // Answers to you come before idle chatter. Anyone who still owes you an answer keeps their turn.
     queue=[...who.map(i=>({i,mine:true,why:to?`${me} just said to you: "${text}" Answer ${me}.`:`${me} just said to the table: "${text}" Answer.`})),...queue.filter(j=>(j.mine||j.keep)&&!who.includes(j.i))].slice(0,14);
@@ -1531,18 +1557,31 @@ function startTopic(){
 // The next voice in a conversation that is already going.
 function carryOn(){
   const t=g.topic,last=seat(g.log.findLast(l=>l[1]==='chat')?.[2]);t.left--;
-  const pair=t.who.filter(i=>i&&i!==last),i=pair.length&&Math.random()<.6?pick(pair):speaker(last>0?[last]:[]);
+  const pair=t.who.filter(i=>i&&i!==last),i=t.next||(pair.length&&Math.random()<.6?pick(pair):speaker(last>0?[last]:[]));delete t.next;
   return {i,off:true,why:`Carry on the conversation you are all having. Answer what was asked if it was meant for you, ask a follow-up question, or add something from your own life. ${OFFGAME}`};
 }
 
 // Looks at what just happened in the game and sometimes has someone remark on it.
+// Someone is all in: every action and every card gets a line.
+function drama(ev){
+  const e=ev.findLast(e=>e[1]==='win')||ev.findLast(e=>e[1]==='board'||/ (folds?|checks?|calls?|bets?|raises?)\b| all in\.$/.test(e[0]));if(!e)return;
+  const t=third(e[0]),own=seat(e[0].split(' ')[0]),inside=[1,2,3,4,5].filter(i=>!g.players[i].folded&&g.players[i].cards.length);
+  const i=own>0&&Math.random()<.65?own:inside.length&&Math.random()<.65?pick(inside):speaker(own>0?[own]:[]);
+  queue=queue.filter(j=>!j.drama);pauseUntil=0;
+  queue.push({i,off:false,drama:true,brief:true,why:`Someone is all in and the whole room is holding its breath. This just happened${i===own?', and it was you':''}: ${t} React to this exact moment with nerves, hope, bravado or needling, without giving away your cards.`});
+}
 function remark(){
   openOffer();joke();
   const ev=events.splice(0);
   const won=ev.filter(e=>e[1]==='win').map(e=>third(e[0]));
   if(won.length)g.recent=[...g.recent,`Hand ${g.hand}: ${won.join(' ')}`].slice(-3);
   for(const [t,c] of ev)if(/ out of chips\.$/.test(t)||(c==='win'&&+(t.match(/\$(\d+)/)||[])[1]>=600))g.night=[...g.night,third(t)].slice(-8);
+  if(chatOn()&&TALK[cfg.talk]&&(g.hold||g.result?.big&&won.length))return drama(ev);
   if(!chatOn()||busy||queue.length||Date.now()<pauseUntil)return;
+  if(g.tease&&ev.length&&TALK[cfg.talk]&&Math.random()<.5){
+    const lost=[0,1,2,3,4,5].filter(x=>g.wear.some(w=>w.of===x&&w.at!==x));
+    if(lost.length){const x=pick(lost),who=x?g.players[x].name:cfg.name||BLANK.name;g.tease--;queue.push({i:speaker(x?[x]:[]),off:true,why:`${who} is still sitting there short of the ${g.wear.filter(w=>w.of===x&&w.at!==x).map(w=>w.item).join(' and ')}. Tease them about it. ${FLIRT(who)}`});return}
+  }
   const best=ev.map(e=>[e,odds(e)]).sort((a,b)=>b[1]-a[1])[0];
   const calm=best&&best[1]<.7,level=TALK[cfg.talk];
   if(calm&&level){
@@ -1553,8 +1592,8 @@ function remark(){
   if(!best||!deal&&Math.random()>=best[1]*level*(g.topic?.left>0&&calm?.5:1))return;
   const text=best[0][0],own=seat(text.split(' ')[0]);
   // usually whoever made the move talks about it; otherwise someone else at the table does
-  if(own>0&&Math.random()<.65)queue.push({i:own,more:true,brief:!deal,why:`This just happened, and it was you: ${third(text)} ${deal?FLIRT('the person you are talking to'):'Say something about it without giving your cards away.'}`});
-  else queue.push({i:speaker(own>0?[own]:[]),more:true,brief:!deal,why:`This just happened: ${third(text)} ${deal?FLIRT('the person you are talking to'):'Say something about it, or carry on the talk.'}`});
+  if(own>0&&Math.random()<.65)queue.push({i:own,brief:!deal,why:`This just happened, and it was you: ${third(text)} ${deal?FLIRT('the person you are talking to'):'Say something about it without giving your cards away.'}`});
+  else queue.push({i:speaker(own>0?[own]:[]),brief:!deal,why:`This just happened: ${third(text)} ${deal?FLIRT('the person you are talking to'):'Say something about it, or carry on the talk.'}`});
 }
 // How likely each kind of moment is to draw a comment at the normal setting.
 function odds([t,c]){
@@ -1629,13 +1668,10 @@ async function pump(){
       talk(p.name,text);lastError='';
       if(job.confess)p.told=true;
       if(job.topic){
-        g.topic={left:2+rnd(3),who:[job.i,job.to]};
+        g.topic={left:2+rnd(3),who:[job.i,job.to],...(job.to?{next:job.to}:{})}; // they answer at the next action
         if(!job.to){g.partner=p.name;g.asked=true} // your next message goes to whoever asked you
-        else if(!queue.length)queue.push({i:job.to,off:true,deep:1,why:`${p.name} just said to you: "${text}" Answer ${p.name} properly. ${OFFGAME}`});
       }
-      // someone spoken to by name usually answers; otherwise another person now and then joins in
-      const named=g.players.findIndex((o,i)=>i&&i!==job.i&&new RegExp('\\b'+o.name+'\\b').test(text)),deep=job.deep||0;
-      if(!queue.length&&deep<2&&Math.random()<(named>0?.7:job.more?.3:0)*TALK[cfg.talk])queue.push({i:named>0?named:speaker([job.i]),deep:deep+1,off:job.off,brief:!job.off||job.brief,why:`${p.name} just said${named>0?' to you':''}: "${text}" Respond to ${p.name}.`});
+      if(job.idea){cfg.ideas=[...(cfg.ideas||[]),text.slice(0,140)].slice(-5);saveCfg()}
     }
   }catch(e){
     if(mine===night&&!job.stop.signal.aborted){
@@ -1649,7 +1685,7 @@ async function pump(){
     }
   }
   busy=false;current=null;typing='';
-  if(mine===night){if(job.after)job.after(g.log.findLast(l=>l[1]==='chat'&&l[2]===p.name)?.[0]||'');save();renderLog()}
+  if(mine===night){save();renderLog()}
   showTyping();pump();
 }
 function showTyping(){$('typing').textContent=developing||(typing?typing+' is typing…':'')}
@@ -1785,7 +1821,8 @@ function readGame(G,chars,player,int,str){
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
       log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:[])])};
     if(G.short)g.short=true;
-    if(G.firstSale)g.firstSale=true;
+    if(Array.isArray(G.sold))g.sold=G.sold.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,6);
+    if(G.hold)g.hold=true;
     if(G.bonds)g.bonds=cleanBonds(G.bonds,chars.map(c=>c.name));
     colorize(chars.map(c=>c.name));
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;

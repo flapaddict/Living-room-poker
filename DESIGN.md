@@ -46,12 +46,16 @@ Everyone starts with $1,000 and blinds of $2/$5.
 - Standard No-Limit Hold’em, including side pots. Chips nobody called go back to the bettor.
 - Characters estimate their chances by simulating hands against the players likely to stay in. Risk appetite and skill then shape the decision.
 
+## Pacing
+- Characters say at most one line per game action.
+- Once someone is all in, the game stops after every action and every card. Each gets a line, and you press Continue to go on.
+
 ## Clothing and limits
 
 A player out of chips can sell clothing to another player who offers to buy it.
 
-- **What can be sold:** Only pieces that show skin when removed. Shoes, socks, stockings, tights, jewellery, watches, headbands, hats, glasses, belts and scarves stay on. Of layered tops only the innermost is for sale, and anything over it comes off with it.
-- **First bust:** The first time each game someone runs out of chips between hands, the winner makes a scene of buying a piece, with terms the model invents from a random spark that doesn't repeat for 25 games. The loser resists before giving in. If you won, you are the buyer.
+- **What can be sold:** Only pieces that show skin when removed, including tights and leggings. Shoes, socks, stockings, leg-warmers, jewellery, watches, headbands, hats, glasses, belts and scarves stay on. Of layered tops only the innermost is for sale, and anything over it comes off with it.
+- **Every sale is a conversation:** A person's first sale of the night is a long scene with terms the model invents, reluctance, goading and giving in. Later sales are shorter but never silent. Lines come one at a time, with a Continue button.
 - **What a sale means:** Clothing becomes a chip and is never bought to be worn. The point is the win and the loser's embarrassment, and the talk during and after a sale is written that way.
 
 - **Price:** The usual price is $300. Sellers may ask more for major items; buyers may offer less for minor ones.
