@@ -1,5 +1,5 @@
 {
-  "notes": "All characters are fictional adults aged 21-39. Appearances and backstories are drawn separately and matched by gender and age. Poker skill, poker face, alcohol tolerance and chattiness are NOT stored here: they are dealt secretly when a new character joins. Placeholders: {player}, {a man}, {a woman}, {someone}. Clothing value: minor, standard or major. Linked stories: {someone} is the same person throughout one backstory. 'story' and 'secret' go only to this character; 'other_learns', if present, goes only to {someone}, with {name} meaning this character. 'target_needs_free_job' means {someone} must not have a backstory with a different job.",
+  "notes": "How to edit: every character is a fictional adult aged 21-39 with a one-word capitalized name. gender is 'woman' or 'man'. Clothing value is minor, standard or major. underwear is ordinary, covering underwear. Optional per character: nicknames (a list), tie (who they are to you). Each backstory needs a unique id, story and secret; story is public, secret is private. Placeholders: {someone} (the same other person throughout one backstory), {a man}, {a woman}, {player}, and {name} inside other_learns. Optional per backstory: genders, voice, other_learns (told only to {someone}), has_job (true if the story gives them a job), target_needs_free_job, state (a condition that wears off, e.g. 'high'). Separate entries with commas; none after the last one. default_player is not read: set your own character in Settings.",
   "appearances": [
     {
       "id": "a1",
@@ -176,8 +176,8 @@
         }
       ],
       "underwear": "black boxer briefs"
-   },
-   {
+    },
+    {
       "id": "a7",
       "name": "Alicia",
       "gender": "woman",
@@ -207,7 +207,7 @@
       ],
       "underwear": "lace bra and red thong panties"
     },
-   {
+    {
       "id": "a8",
       "name": "Betty",
       "gender": "woman",
@@ -237,7 +237,7 @@
       ],
       "underwear": "black push-up bra and blue satin panties"
     },
-   {
+    {
       "id": "a9",
       "name": "Cathy",
       "gender": "woman",
@@ -259,7 +259,7 @@
         {
           "item": "high-heeled black shoes",
           "value": "standard"
-        },
+        }
       ],
       "underwear": "black strapless bra and black thong panties"
     },
@@ -289,7 +289,7 @@
         {
           "item": "green headband",
           "value": "minor"
-        },
+        }
       ],
       "underwear": "white cotton panties and white sports bra"
     },
@@ -322,8 +322,9 @@
         }
       ],
       "underwear": "red thong panties and ivory camisole"
-    },
-    "backstories": [
+    }
+  ],
+  "backstories": [
     {
       "id": "b1",
       "genders": [
@@ -332,7 +333,8 @@
       ],
       "story": "Works as an ER nurse and came straight off a long week. Says tonight is only for unwinding, but hates losing.",
       "secret": "Has a crush on {someone} and keeps finding reasons to sit closer.",
-      "voice": "Dry, quick, affectionate teasing."
+      "voice": "Dry, quick, affectionate teasing.",
+      "has_job": true
     },
     {
       "id": "b2",
@@ -342,7 +344,8 @@
       ],
       "story": "Teaches high school math and likes to mention probability.",
       "secret": "Is not nearly as good at poker as they let everyone believe.",
-      "voice": "Precise, a bit lecturing, laughs at own jokes."
+      "voice": "Precise, a bit lecturing, laughs at own jokes.",
+      "has_job": true
     },
     {
       "id": "b3",
@@ -352,7 +355,8 @@
       ],
       "story": "Just quit a corporate job to open a bakery and is nervous about money.",
       "secret": "Is annoyed that {player} owes them $40 and keeps forgetting.",
-      "voice": "Chatty and warm until money comes up."
+      "voice": "Chatty and warm until money comes up.",
+      "has_job": true
     },
     {
       "id": "b4",
@@ -362,7 +366,8 @@
       ],
       "story": "Plays guitar in bars and works odd jobs. Always has a story.",
       "secret": "Most of the best stories actually happened to {someone}.",
-      "voice": "Expansive, dramatic, loves an audience."
+      "voice": "Expansive, dramatic, loves an audience.",
+      "has_job": true
     },
     {
       "id": "b5",
@@ -382,7 +387,8 @@
       ],
       "story": "Hosts this game and takes pride in the snacks and the house rules.",
       "secret": "Has a friendly rivalry with {someone} and badly wants to take their clothing chips.",
-      "voice": "Cheerful, bossy, competitive."
+      "voice": "Cheerful, bossy, competitive.",
+      "has_job": true
     },
     {
       "id": "b7",
@@ -394,7 +400,8 @@
       "secret": "Is competing with {someone} for the same promotion and badly wants to beat them at everything tonight.",
       "voice": "Smiles while needling.",
       "other_learns": "You work in the same office as {name}, and you are both after the same promotion.",
-      "target_needs_free_job": true
+      "target_needs_free_job": true,
+      "has_job": true
     },
     {
       "id": "b8",
@@ -437,7 +444,7 @@
       "story": "Showed up very relaxed and very interested in the snacks.",
       "secret": "Took an edible earlier and is pretty high. Finds {someone} extremely attractive and is trying to act normal.",
       "voice": "Drifting, giggly, loses the thread.",
-      "state": "high: face easier to read, wears off over the night"
+      "state": "You are high from an edible you took earlier."
     },
     {
       "id": "b12",
@@ -448,7 +455,8 @@
       "story": "An inventor with a gadget they refuse to describe.",
       "secret": "Is convinced the government wants to steal the invention, and suspects {someone} is a government agent.",
       "voice": "Guarded, asks odd probing questions.",
-      "other_learns": "You are not a government agent and have no idea why {name} keeps questioning you."
+      "other_learns": "You are not a government agent and have no idea why {name} keeps questioning you.",
+      "has_job": true
     },
     {
       "id": "b13",
@@ -475,7 +483,7 @@
     {
       "id": "b15",
       "genders": [
-        "woman",
+        "woman"
       ],
       "story": "Distracted and distant",
       "secret": "As a result of a dare from previously in the evening, is wearing a remote-controlled vibrator controlled by {someone}.",

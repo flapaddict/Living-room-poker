@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://openrouter.ai; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://openrouter.ai; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="theme-color" content="#1d1718">
 <title>Living room poker</title>
 <style>
@@ -31,6 +31,8 @@ button:disabled{opacity:.4}
 #card h2{font:600 26px/1.1 var(--display);margin:0;color:var(--who)}
 #card p{margin:2px 0 0;font-size:15px;line-height:1.4}
 #card dl{margin:10px 0}
+#cpic{display:block;max-width:100%;max-height:52vh;margin:10px auto 0;border-radius:8px;cursor:zoom-in}
+#cpicnote{color:var(--dim)}
 #card dt{color:var(--dim);font-size:13px;margin-top:8px}
 #card dd{margin:0;font-size:15px;line-height:1.4}
 #card label{font-size:13px;color:var(--dim)}
@@ -148,6 +150,7 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 </div></form>
 <form id="card" hidden autocomplete="off" role="dialog" aria-labelledby="cname"><div>
 <h2 id="cname"></h2><p id="cbasic"></p>
+<img id="cpic" alt="" hidden><p id="cpicnote" hidden></p>
 <dl><div id="clook"><dt>Looks</dt><dd id="clooks"></dd></div><dt>Wearing now</dt><dd id="cwears"></dd><div id="csold"><dt>Sold</dt><dd id="csoldlist"></dd></div><div id="cheld"><dt>Holding</dt><dd id="cheldlist"></dd></div><dt>What you know</dt><dd id="cstory"></dd><div id="cfacts"><dt>What has come out</dt><dd id="cfactlist"></dd></div></dl>
 <div id="ctierow"><label>Who they are to you<input id="ctie" maxlength="80" placeholder="A friend"></label>
 <small>For example, my wife or my old bandmate. They will act like it. This goes to OpenRouter, so leave out real details.</small></div>
@@ -202,7 +205,7 @@ const CATS=['high card','a pair','two pair','three of a kind','a straight','a fl
 const handName=v=>CATS[Math.floor(v/371293)];
 
 function newGame(){
-  const names=shuffle(NAMES.slice()).slice(0,5);
+  const names=castNames();
   const skills=['beginner','intermediate','advanced'];
   const nerves=shuffle([0,1,2,3,4]); // one of each at every table, in secret
   const players=['You',...names].map((n,i)=>({name:n,stack:1000,skill:i?skills[rnd(3)]:null,risk:i?nerves[i-1]:null,cards:[],bet:0,total:0,folded:true,acted:false,aggr:0,last:''}));
@@ -564,7 +567,6 @@ function controls(){
   const go=(t,to)=>{const u=use();chosen.clear();g.offer=null;toEnd=true;act(g,t,to,u);step()};
   const fold=btn('Fold',()=>go('fold'));fold.disabled=!L.toCall;
   const call=btn(!L.toCall?'Check':L.toCall>=me.stack?`All in $${L.toCall}`:`Call $${L.toCall}`,()=>go('call'));
-  if(canSellNow(g,0)&&chatOn()&&!g.offer)c.append(el('p','offer','To get more chips into this hand, offer someone a piece of your clothing in the chat.'));
   if(canSellNow(g,0)&&!chatOn())c.append(row('',btn('Sell something for more chips',()=>{g.offer={t:'sell',mid:true};step()})));
   // pieces you hold: tap one to put it into your next call or raise
   if(mine.length){
@@ -596,7 +598,7 @@ function step(){
   }
 }
 // ---- who is at the table ----
-// Written by the player in characters.json. Cards, bets and hidden traits are dealt by code.
+// Built-in copies. characters.json replaces them when it loads. Cards, bets and hidden traits are dealt by code.
 const CAST=[
   {"name": "Marisol", "gender": "woman", "age": 29, "looks": "Medium height, warm brown skin, long dark curly hair usually tied up, expressive eyebrows, a small gap in her front teeth.", "clothes": [["silver hoop earrings", "minor"], ["ankle boots", "standard"], ["denim jacket", "standard"], ["rust-colored blouse", "major"], ["black jeans", "major"]]},
   {"name": "Devon", "gender": "man", "age": 34, "looks": "Tall and broad, dark brown skin, shaved head, neat short beard, reading glasses he keeps pushing up.", "clothes": [["wristwatch", "standard"], ["loafers", "standard"], ["mustard cardigan", "standard"], ["white oxford shirt", "major"], ["khaki trousers", "major"]]},
@@ -618,7 +620,6 @@ const STORIES=[
   {"id": "b11", "story": "Showed up very relaxed and very interested in the snacks.", "secret": "Took an edible earlier and is pretty high. Finds {someone} extremely attractive and is trying to act normal.", "voice": "Drifting, giggly, loses the thread."},
   {"id": "b12", "story": "An inventor with a gadget they refuse to describe.", "secret": "Is convinced the government wants to steal the invention, and suspects {someone} is a government agent.", "voice": "Guarded, asks odd probing questions.", "learns": "You are not a government agent and have no idea why {name} keeps questioning you."}];
 const storyOf=p=>STORIES.find(x=>x.id===p.story).story.replaceAll('{someone}',p.someone);
-const JOBS=['b1','b2','b3','b4','b6','b7','b12']; // stories that already come with a job
 const FACES={
   naive:'You cannot hide how you feel about your cards. Your mood shows plainly in what you say.',
   stoic:'You give nothing away. You dodge talk about your cards with short, flat remarks.',
@@ -630,18 +631,26 @@ const pick=a=>a[rnd(a.length)];
 // Gives each opponent a backstory and secret traits. Safe to run on a game saved before chat existed.
 function deal(g){
   const cast=g.players.slice(1),free=shuffle(STORIES.filter(s=>!cast.some(p=>p.story===s.id)));
+  colorize(cast.map(p=>p.name));
+  g.defs={...g.defs,...Object.fromEntries(cast.map(p=>[p.name,CAST.find(c=>c.name===p.name)]))};
   const added=[];
   for(const p of cast){
-    if(!p.story){p.story=free.pop().id;added.push(p)}
+    if(!STORIES.some(s=>s.id===p.story)){
+      const c=CAST.find(x=>x.name===p.name),k=free.findIndex(s=>s.genders?.includes(c.gender)??true);
+      p.story=(free.splice(k<0?free.length-1:k,1)[0]||pick(STORIES)).id;added.push(p);
+    }
     p.face??=pick(Object.keys(FACES));p.chatty??=rnd(3);p.tolerance??=rnd(3);p.drinks??=0;p.facts??=[];p.hints??=0;
-    p.someone??=pick(cast.filter(o=>o!==p)).name;
+    if(!cast.some(o=>o!==p&&o.name===p.someone))p.someone=undefined;
   }
-  // An office rival can't be someone who already has another job.
-  for(const p of added)if(STORIES.find(s=>s.id===p.story).freeJob){
-    const ok=cast.filter(o=>o!==p&&!JOBS.includes(o.story));
-    if(!ok.length)p.story=free.find(s=>!s.freeJob).id;
-    else if(!ok.some(o=>o.name===p.someone))p.someone=pick(ok).name;
+  // Who each story is about: the right gender if it asks, and an office rival without another job.
+  const storyFor=p=>STORIES.find(s=>s.id===p.story);
+  for(const p of added){
+    const st=storyFor(p);let ok=cast.filter(o=>o!==p&&(!st.want||CAST.find(c=>c.name===o.name).gender===st.want));
+    if(st.freeJob)ok=ok.filter(o=>!storyFor(o).job);
+    if(!ok.length){const other=free.findIndex(s=>!s.freeJob&&!s.want);if(other>=0){p.story=free.splice(other,1)[0].id;p.someone=undefined}continue}
+    if(!ok.some(o=>o.name===p.someone))p.someone=pick(ok).name;
   }
+  for(const p of cast)p.someone??=pick(cast.filter(o=>o!==p)).name;
   g.night??=[];g.recent??=[];g.partner??='';g.facts??=[];g.unread??=[];if(!g.wear)dressAll(g);
   // Long speeches from before comments were kept short still show in the log, but no longer set the style.
   if(!g.short){g.short=true;for(const l of g.log)if(l[1]==='chat'&&l[2]!=='You'&&count(l[0])>LIMIT.hand)l[3]='old'}
@@ -650,6 +659,74 @@ function deal(g){
 const drunk=p=>Math.min(3,Math.floor(p.drinks/(2+2*p.tolerance)));
 function pour(g){
   for(const p of g.players.slice(1))if(Math.random()<(p.cards.length?.15:.22)){p.drinks++;say(g,`${p.name} ${pick(['pours another drink','opens another beer','tops up their glass'])}.`)}
+}
+
+// ---- characters.json: the player's own characters and backstories, read at start ----
+// The lists above are the fallback if the file is missing or broken. Anything that would end up in a picture is checked here.
+const BUILTIN_UNDER={Marisol:'a plain black bra and boy shorts',Devon:'navy boxer shorts and a white undershirt',Priya:'a gray sports bra and matching shorts',Callum:'green plaid boxer shorts',Ingrid:'a simple ivory slip',Theo:'black boxer briefs'};
+for(const c of CAST)c.under=BUILTIN_UNDER[c.name];
+for(const s of STORIES)s.job=['b1','b2','b3','b4','b6','b7','b12'].includes(s.id);
+const CHILDLIKE=/\b(child(ren|like|ish)?|kid(like)?|teen(s|age|aged|ager|y)?|preteen|underage|minor|school ?(girl|boy)|little (girl|boy)|young (girl|boy)|loli\w*|baby ?faced?|prepubescent|youthful[- ]looking child)\b/i;
+const NUDE=/\b(nude|nudity|naked|topless|bottomless|bare[- ]?(breast|chest|butt)\w*|nipple\w*|genital\w*|see[- ]?through|sheer|transparent|pasties|g-?string|lingerie)\b/i;
+const LIKENESS=/\b(look ?-?alike|looks? (exactly |just |a lot )?like [A-Z]\w+|resembl\w+)\b/;
+let castProblems=[];
+const text=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+const unfit=t=>underage(t)||CHILDLIKE.test(t)||NUDE.test(t);
+function readPerson(a,no){
+  const name=text(a?.name,16),gender=a?.gender,age=a?.age,looks=text(a?.looks,300),who=name||`appearance ${no}`;
+  const skip=why=>{castProblems.push(`Skipped ${who}: ${why}.`);return null};
+  if(!/^[A-Z][A-Za-z'’-]+$/.test(name)||name==='You')return skip('the name must be one word starting with a capital letter');
+  if(gender!=='woman'&&gender!=='man')return skip('gender must be "woman" or "man"');
+  if(!Number.isInteger(age)||age<21||age>39)return skip('age must be a number from 21 to 39');
+  if(!looks)return skip('looks is empty');
+  const clothes=(Array.isArray(a.clothing)?a.clothing:[]).map(x=>[text(x?.item??x,40),x?.value]).filter(x=>x[0]).slice(0,8).map(([item,v])=>[item,['minor','standard','major'].includes(v)?v:worthOf(item)]);
+  if(!clothes.length)return skip('the clothing list is empty');
+  let under=text(a.underwear,100)||(gender==='woman'?'a plain bra and matching shorts':'plain boxer shorts');
+  if(unfit(under))return skip('underwear has to be ordinary, covering underwear');
+  if(gender==='woman'&&!/bra|slip|camisole|undershirt|tank|bodysuit|swimsuit|top/i.test(under))under+=' and a plain bra';
+  const all=[looks,...clothes.map(c=>c[0])].join('. ');
+  if(unfit(all))return skip('looks or clothing include something not allowed (under-age or nudity wording)');
+  if(LIKENESS.test(looks))return skip('characters can\'t be modelled on a real person');
+  const nick=(Array.isArray(a.nicknames)?a.nicknames:[]).map(n=>text(n,16)).filter(n=>/^[A-Za-z]+$/.test(n));
+  return {name,gender,age,looks,clothes,under,tie:text(a.tie,80),nick};
+}
+function readStory(b,no){
+  let story=text(b?.story,400),secret=text(b?.secret,400);const voice=text(b?.voice,200)||'Easy and friendly.',id=text(b?.id,20)||'story'+no;
+  if(!story||!secret){castProblems.push(`Skipped backstory ${id}: it needs both "story" and "secret".`);return null}
+  const all=[story,secret,voice,text(b.other_learns,300),text(b.state,200)].join(' ');
+  if(underage(all)){castProblems.push(`Skipped backstory ${id}: everyone has to be an adult.`);return null}
+  // {a man} and {a woman} mean {someone}, of that gender
+  const want=/\{a man\}/.test(all)?'man':/\{a woman\}/.test(all)?'woman':undefined,one=t=>t.replace(/\{a (man|woman)\}/g,'{someone}');
+  const genders=(Array.isArray(b.genders)?b.genders:[]).filter(x=>x==='woman'||x==='man');
+  return {id,story:one(story),secret:one(secret),voice,want,genders:genders.length?genders:['woman','man'],learns:one(text(b.other_learns,300)),state:text(b.state,200),freeJob:!!b.target_needs_free_job,job:!!b.has_job};
+}
+function useCast(list){CAST.splice(0,CAST.length,...list);NAMES.splice(0,NAMES.length,...list.map(c=>c.name));for(const c of list)if(c.nick?.length)NICK[c.name]=c.nick.join('|')}
+async function loadCast(){
+  let d;
+  try{const r=await fetch('characters.json',{cache:'no-store'});if(!r.ok)return;d=await r.text()}catch(e){return}
+  try{d=JSON.parse(d)}catch(e){castProblems.push(`characters.json has a typing mistake, so the built-in characters are being used. ${String(e.message).slice(0,140)}`);return}
+  const seen=new Set();
+  const people=(d.appearances||[]).map((a,i)=>readPerson(a,i+1)).filter(c=>c&&!seen.has(c.name)&&seen.add(c.name));
+  if(people.length>=5)useCast(people);else castProblems.push('characters.json needs at least five usable characters, so the built-in ones are being used.');
+  const ids=new Set();
+  const stories=(d.backstories||[]).map((b,i)=>readStory(b,i+1)).filter(s=>s&&!ids.has(s.id)&&ids.add(s.id));
+  if(stories.length>=5)STORIES.splice(0,STORIES.length,...stories);else castProblems.push('characters.json needs at least five backstories, so the built-in ones are being used.');
+}
+// Someone in a saved game who has since been removed from the file keeps their old description.
+function restorePeople(game){
+  for(const p of game.players.slice(1))if(!CAST.some(c=>c.name===p.name)&&game.defs?.[p.name]){const d=readPerson({...game.defs[p.name],clothing:game.defs[p.name].clothes?.map(([item,value])=>({item,value})),underwear:game.defs[p.name].under},0);if(d){CAST.push(d);NAMES.push(d.name)}}
+  return game.players.slice(1).every(p=>CAST.some(c=>c.name===p.name));
+}
+// Three women and two men, in any seats. If the file has too few of either, the others fill in.
+function castNames(){
+  const of=x=>shuffle(CAST.filter(c=>c.gender===x).map(c=>c.name));
+  const picked=[...of('woman').slice(0,3),...of('man').slice(0,2)];
+  return shuffle([...picked,...shuffle(NAMES.filter(n=>!picked.includes(n)))].slice(0,5));
+}
+const PALETTE=['#ff9d86','#8fc4ff','#d7a9ff','#a5e07f','#74e4da','#ff9dcd'];
+function colorize(names){
+  const used=new Set();
+  for(const n of names){let c=COLOR[n];if(!c||used.has(c))c=PALETTE.find(x=>!used.has(x)&&!names.some(o=>o!==n&&COLOR[o]===x))||PALETTE.find(x=>!used.has(x));COLOR[n]=c;used.add(c)}
 }
 
 // ---- selling clothing ----
@@ -1085,8 +1162,8 @@ function persona(g,p,confess){
     `You are ${p.name}, a fictional ${c.age}-year-old ${c.gender} at a friendly late-night No-Limit Texas Hold'em game in a living room. Stay in character and never mention being an AI.`,
     `Your looks: ${c.looks} You are wearing now: ${outfit(g,i)}.${lost(i)}`,
     `Your story: ${fill(s.story)}`,
-    g.players.slice(1).filter(o=>o!==p&&o.someone===p.name).map(o=>STORIES.find(x=>x.id===o.story).learns?.replaceAll('{name}',o.name)).filter(Boolean).join(' '),
-    p.story==='b11'&&g.hand<25?'Right now you are high from an edible you took earlier. It wears off over the evening.':'',
+    g.players.slice(1).filter(o=>o!==p&&o.someone===p.name).map(o=>STORIES.find(x=>x.id===o.story).learns?.replaceAll('{name}',o.name).replaceAll('{player}',me).replaceAll('{someone}',p.name)).filter(Boolean).join(' '),
+    s.state&&g.hand<25?`Right now, though it wears off over the evening: ${s.state}`:'',
     p.facts.length?`What has come out about you at this table. It is true, and replaces your story where they differ: ${p.facts.join(' ')}`:'',
     `${p.told?'Your secret, which you have now admitted to everyone':confess?'Your secret, which you are about to admit':'Your secret, which you never state outright'}: ${fill(s.secret)}`,
     `Your manner: ${s.voice} Let it show in what you say, never in long or fancy sentences. You talk like a real person at a kitchen table.`,
@@ -1399,6 +1476,7 @@ $('settings').onsubmit=e=>{
   pauseUntil=0;lastError='';
   if(!saveCfg()){if(!$('settings').dataset.warned){$('settings').dataset.warned=1;$('setnote').textContent='This browser will not let the page save, so your key and game will be gone when you close it. Tap again to play anyway.';return}}
   $('settings').hidden=true;$('app').inert=false;
+  paintPeople();
   if(toGames){toGames=false;openGames()}
 };
 let toGames=false;
@@ -1433,6 +1511,7 @@ function openCard(i){
     $('clooks').textContent=c.looks;$('cstory').textContent=storyOf(p);$('ctie').value=tie(p.name);
   }
   showFacts(you?g.facts:p.facts);
+  showPortrait(you?'':p.name);
   f.hidden=false;$('app').inert=true;$('cdone').focus({preventScroll:true});
 }
 function showFacts(list){
@@ -1475,7 +1554,10 @@ function readSave(text){
     story:STORIES.some(s=>s.id===c?.story)?c.story:undefined,face:Object.hasOwn(FACES,c?.face)?c.face:undefined,
     chatty:int(c?.chatty,0,2)?c.chatty:undefined,tolerance:int(c?.tolerance,0,2)?c.tolerance:undefined,someone:NAMES.includes(c?.someone)?c.someone:undefined,facts:facts(c?.facts),hints:int(c?.hints,0,99)?c.hints:0,...(c?.told?{told:true}:{})}));
   const names=chars.map(c=>c.name);
-  if(chars.length!==5||new Set(names).size!==5||!names.every(n=>NAMES.includes(n)))bad();
+  const gone=names.filter(n=>typeof n==='string'&&!NAMES.includes(n));
+  if(gone.length&&d.game?.defs)restorePeople({players:[null,...chars],defs:d.game.defs});
+  if(chars.length!==5||new Set(names).size!==5)bad();
+  if(!names.every(n=>NAMES.includes(n)))bad('This file has characters who are no longer in characters.json.');
   chars.forEach(c=>{if(!names.includes(c.someone)||c.someone===c.name)c.someone=undefined});
   const P=d.player||{},player={name:str(P.name,30).trim()||BLANK.name,about:underage(str(P.about,500))?BLANK.about:str(P.about,500),facts:facts(P.facts),
     clothes:typeof P.clothes==='string'?str(P.clothes,300):BLANK.clothes,under:typeof P.under==='string'?str(P.under,40):BLANK.under,
@@ -1498,6 +1580,7 @@ function readGame(G,chars,player,int,str){
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
       log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:[])])};
     if(G.short)g.short=true;
+    colorize(chars.map(c=>c.name));
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;
     if(Array.isArray(G.wear)&&G.wear.length){
       need(G.wear.length<=60);
@@ -1522,7 +1605,7 @@ function fresh(chars,facts,unread,kept){
   const next=newGame();
   if(chars)chars.forEach((c,k)=>Object.assign(next.players[k+1],structuredClone(c)));
   g=next;dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
-  say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();
+  say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();paintPeople();
 }
 let opened=null;
 const gamesNote=t=>{$('gnote').textContent=t};
@@ -1557,7 +1640,7 @@ $('gfile').onchange=async e=>{
   }catch(err){gamesNote(err.message)}
 };
 function usePlayer(p){cfg={...cfg,name:p.name,about:p.about,ties:p.ties,clothes:p.clothes,under:p.under};saveCfg()}
-$('gcontinue').onclick=()=>{usePlayer(opened.player);resetTalk();clearTimeout(timer);g=opened.game;deal(g);toEnd=true;closeGames();step()};
+$('gcontinue').onclick=()=>{usePlayer(opened.player);resetTalk();clearTimeout(timer);g=opened.game;deal(g);toEnd=true;closeGames();step();paintPeople()};
 $('greuse').onclick=()=>{usePlayer(opened.player);closeGames();fresh(opened.chars,opened.player.facts,opened.game?.unread,souvenirs(opened.game))};
 // Starting over throws the current table away, so these ask for a second tap.
 function twice(id,run){
@@ -1575,9 +1658,8 @@ addEventListener('resize',()=>{const l=$('log');l.scrollTop=l.scrollHeight});
 // the clothing list, and expressions and moods chosen from the fixed phrases below.
 const IMAGE='qwen/qwen-image-2.1-turbo';
 // [top, bottom] worn underneath. null means a bare chest, for men only.
-const UNDER={Marisol:['a plain black bra','black boy shorts'],Devon:['a white undershirt','navy boxer shorts'],Priya:['a gray sports bra','matching gray shorts'],Callum:[null,'green plaid boxer shorts'],Ingrid:['a simple ivory slip','a simple ivory slip'],Theo:[null,'black boxer briefs']};
-const PLACE=['','in the armchair on the left','on the left end of the couch','in the middle of the couch','on the right end of the couch','in the armchair on the right'];
-const ROOM='A cozy living room at night, warm lamp light. A couch faces the camera with three seats, with one armchair on each side of it, all around a low coffee table holding playing cards face down, poker chips, drinks and snacks. The camera is at eye level across the table, so faces, bodies and clothes are all visible.';
+const PLACE=['','the left armchair','the left end of the couch','the center seat of the couch','the right end of the couch','the right armchair'];
+const ROOM='A cozy living room at night, warm lamp light. A couch with three seats and two armchairs surround a low coffee table holding playing cards, poker chips, drinks and snacks. A side table with more drinks and food stands nearby, with open floor behind the couch. Wide shot from a slightly raised corner of the room, so the group is seen at an angle and in depth.';
 const LOOK={'very strong':'barely hiding delight, bright eyes, leaning in',good:'quietly pleased, relaxed and confident','so-so':'thoughtful and a little unsure, weighing it up',weak:'uneasy, tight lips, avoiding eye contact'};
 const ACT={'very strong':'weak',good:'so-so','so-so':'good',weak:'very strong'};
 const MOODS={neutral:'',laughing:'laughing',amused:'smiling with amusement',flirty:'with a playful, flirtatious smile',annoyed:'visibly annoyed, arms crossed',embarrassed:'blushing and embarrassed',suspicious:'narrowed, suspicious eyes',smug:'smug, chin up',sulking:'sulking a little',curious:'curious, eyebrows raised',shy:'shy, glancing down',affectionate:'warm, affectionate expression'};
@@ -1614,23 +1696,50 @@ async function paint(prompt,refs,shape){
 }
 
 // -- what goes in the picture
+// Every garment gets one fixed colour, so it looks the same from picture to picture. Underwear is always drawn plain and covering.
+const HUES=['navy blue','forest green','burgundy','charcoal gray','cream','teal','mustard yellow','rust orange','sky blue','black','white','plum purple'];
+const HAS_HUE=/\b(black|white|red|blue|green|gr[ae]y|navy|burgundy|cream|ivory|teal|mustard|rust|amber|silver|gold\w*|brown|tan|khaki|pink|purple|yellow|orange|olive|denim|plaid|striped|faded|suede|leather|corduroy)\b/i;
+const JEWELRY=/necklace|bracelet|anklet|watch|earring|pendant|ring\b|glasses/i;
+const UNSEEN=/garter/i;
+const garment=(c,item)=>HAS_HUE.test(item)||JEWELRY.test(item)?item:`${HUES[parseInt(hash(c.name+item),36)%HUES.length]} ${item}`;
+const picLooks=c=>c.looks.replace(/,?\s*\b(very )?(large|big|medium|small|full)\s+(breasts|bust|chest)\b/gi,'');
+const picUnder=c=>'plain opaque '+c.under.replace(/\b(lace|lacy|push[- ]?up|strapless|satin|mesh)\s*/gi,'').replace(/\b(thong|g-?string)(\s+panties)?\b|\bpanties\b/gi,'full-coverage briefs');
+const SHOES=/shoe|sneaker|boot|loafer|sandal|heel|slipper/i;
+const stripped=i=>{const c=CAST.find(x=>x.name===g.players[i].name),on=worn(g,i).map(w=>w.item);return c.clothes.some(x=>!on.includes(x[0]))};
 function dressed(i){
-  const p=g.players[i],c=CAST.find(x=>x.name===p.name),on=worn(g,i).map(w=>w.item),[top,bottom]=UNDER[p.name];
-  if(!on.length)return `wearing only ${[...new Set([top,bottom].filter(Boolean))].join(' and ')}, modest full-coverage underwear, sitting a little self-consciously`;
-  const all=on.join(', '),extra=[];
-  if(!/shirt|blouse|jacket|sweater|cardigan|blazer|henley|dress/i.test(all))extra.push(top||'a bare chest');
-  if(!/jeans|trousers|skirt|dress/i.test(all))extra.push(bottom);
-  const off=c.clothes.map(x=>x[0]).filter(x=>!on.includes(x));
-  return `wearing ${all}${extra.length?', with '+[...new Set(extra)].join(' and ')+' showing':''}${off.length?` (no longer wearing: ${off.join(', ')})`:''}`;
+  const p=g.players[i],c=CAST.find(x=>x.name===p.name),on=worn(g,i).map(w=>w.item).filter(x=>!UNSEEN.test(x));
+  const feet=on.some(x=>SHOES.test(x))?'':on.some(x=>/sock|stocking|tights/i.test(x))?', no shoes':', bare feet';
+  const top=on.some(x=>/shirt|blouse|sweater|henley|dress|hoodie|tee\b|top\b|tank|polo|jersey|gown|tunic|turtleneck/i.test(x));
+  const bottom=on.some(x=>/jeans|trousers|skirt|dress|pants|shorts|leggings|chinos|slacks|gown|overalls/i.test(x));
+  const list=on.map(x=>garment(c,x)).join(', ');
+  if(!top&&!bottom)return `${picUnder(c)}${list?', plus '+list:''}${feet}`;
+  return `${list}${top&&bottom?'':`, and ${picUnder(c)} where nothing is worn over it`}${feet}`;
+}
+// What everyone is doing. While a hand is on, those still in it sit with their cards and the others get up.
+const SPOTS=['standing behind the couch on the left','standing behind the couch on the right','standing by the side table','standing near the left armchair','standing near the right armchair'];
+function actions(){
+  const on=g.street!=='idle',playing=i=>on&&!g.players[i].folded&&g.players[i].cards.length,out={};
+  const spots=shuffle(SPOTS.slice()),up=shuffle([1,2,3,4,5].filter(i=>!playing(i)));
+  for(const i of [1,2,3,4,5])if(playing(i))out[i]=`sitting ${/center/.test(PLACE[i])?'in':/couch/.test(PLACE[i])?'on':'in'} ${PLACE[i]}, `+pick(['looking down at two cards held close','peeking at the corners of their cards on the table','holding two cards and glancing sideways at an opponent','studying their cards while fingering a stack of chips','holding their cards and leaning forward over the table']);
+  // those who are up mostly talk in pairs
+  for(let k=0;k<up.length;k++){
+    const i=up[k],spot=spots[k],name=g.players[i].name;
+    if(k%2===0&&k+1<up.length&&Math.random()<.75){
+      const j=up[++k];
+      out[i]=`${spot}, turned toward ${g.players[j].name} and talking, holding a drink`;
+      out[j]=`right beside ${name}, facing ${name}, ${pick(['laughing','gesturing while telling a story','eating a snack and listening','sipping a drink and listening'])}`;
+    }else out[i]=!on&&Math.random()<.4?`sitting ${/center/.test(PLACE[i])?'in':/couch/.test(PLACE[i])?'on':'in'} ${PLACE[i]}, ${pick(['reaching for a snack','stacking chips','taking a drink','turned to the neighbor, chatting'])}`:`${spot}, ${pick(['pouring a drink','eating a snack','watching the cards on the table','sipping a drink and watching the players','stretching'])}`;
+  }
+  return out;
 }
 function faceOf(i){
-  const p=g.players[i],high=p.story==='b11'&&g.hand<25,level=Math.min(3,drunk(p)+(high?1:0));
+  const p=g.players[i],high=/\bhigh\b/i.test(STORIES.find(s=>s.id===p.story).state||'')&&g.hand<25,level=Math.min(3,drunk(p)+(high?1:0));
   let look;
   if(g.street==='idle'){
     const since=g.log.slice(g.log.findLastIndex(l=>l[1]==='head'));
     look=since.some(l=>l[1]==='win'&&l[0].startsWith(p.name+' '))?'grinning, having just won the pot':since.some(l=>l[0].startsWith(p.name+' shows'))?'disappointed about the last hand':'relaxed between hands';
   }else if(!p.cards.length)look='out of the game, lounging and watching';
-  else if(p.folded)look='out of this hand, sitting back and watching the others';
+  else if(p.folded)look='relaxed, no longer in the hand';
   else{
     const real=feeling(g,i),bluff=p.aggr>0&&(real==='weak'||real==='so-so');
     const truth=bluff?'bluffing and nervous: a tense forced smile, stiff posture, one hand touching the neck':LOOK[real];
@@ -1649,24 +1758,69 @@ async function moods(){
     for(const n of names){
       const m=a.match(new RegExp(n+'\\**\\s*:\\**\\s*([a-z]+)(?:\\s*,\\s*([^\\n,.]+))?','i'));if(!m)continue;
       const word=m[1].toLowerCase(),mood=Object.hasOwn(MOODS,word)?MOODS[word]:'',who=m[2]?.trim().toLowerCase(),at=names.find(x=>x.toLowerCase()===who&&x!==n);
-      out[n]=[mood,at?'looking at '+at:who===me.toLowerCase()?'looking straight at the viewer':''].filter(Boolean).join(', ');
+      out[n]=[mood,at?'looking at '+at:''].filter(Boolean).join(', ');
     }
   }catch(e){} // the picture can do without moods
   return out;
 }
-function scenePrompt(mood,has){
+function scenePrompt(mood){
+  const doing=actions();
   const people=[1,2,3,4,5].map(i=>{
     const p=g.players[i],c=CAST.find(x=>x.name===p.name);
-    return `- ${p.name}, ${c.gender}, age ${c.age}, ${PLACE[i]}. ${c.looks} ${dressed(i)}. Expression: ${faceOf(i)}${mood[p.name]?'; '+mood[p.name]:''}.${p.drinks?' Has a drink close by.':''}`;
+    return [`${p.name} (reference image ${i+1}${stripped(i)?', face only':', face and outfit'}): ${c.gender}, age ${c.age}. ${picLooks(c)}`,
+      `  Doing: ${doing[i]}.`,
+      `  Wearing exactly: ${dressed(i)}. Nothing else added.`,
+      `  Expression: ${faceOf(i)}${mood[p.name]?'; '+mood[p.name]:''}.`].join('\n');
   });
   return [
-    'A photorealistic candid photograph of exactly five adult friends playing Texas Hold\'em. Nobody else is in the picture.',
+    'A candid, unposed, photorealistic snapshot taken in the middle of a home poker night, like a moment caught without anyone noticing. Nobody looks at the camera and nobody poses. They are not lined up: some sit, some stand, at different depths, turned toward each other, the table or their cards.',
+    'There are exactly five adults in the picture, the five listed below, each once. No other people.',
     ROOM,
-    `${has.previous?'Reference image 1 is the previous photo: keep the same room, furniture, lighting, camera angle and seating, and change only what is described below. ':''}${has.room?`Reference image ${has.previous?2:1} shows the original room and seating. `:''}The last five reference images are face portraits of, in order: ${g.players.slice(1).map(p=>p.name).join(', ')}. Keep each face exactly. The descriptions below override the reference pictures for clothing and expression.`,
-    'The people, from left to right:',...people,
-    pot(g)>=600?'The pot is very large and everyone is tense and leaning toward the table.':'',
-    'All five are clearly adults. This is a tasteful, non-sexual party scene: no nudity, chest and hips always covered by opaque fabric, ordinary relaxed poses. No captions or text. Card faces are never readable.'
+    'Reference image 1 is the empty room. Reference images 2 to 6 are one per person, in the order listed. Copy faces, hair and build from them. Do not copy their standing poses.',
+    'Each person wears exactly the clothes written for them, in those colors. Do not swap clothes between people and do not add garments.',
+    ...people,
+    g.street!=='idle'&&pot(g)>=600?'The pot is very large and the mood is tense.':'',
+    'All five are clearly adults. A tasteful, non-sexual party scene: no nudity, chest and hips always covered by opaque fabric, ordinary relaxed poses. No captions or text. Card faces are never readable.'
   ].filter(Boolean).join('\n');
+}
+// Head and shoulders of an arrival photo, for someone whose outfit has changed since they came in.
+function headOnly(url){
+  return new Promise((done,fail)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),w=i.width*.6,h=Math.min(i.height*.24,w);c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d').drawImage(i,(i.width-w)/2,i.height*.02,w,h,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.9))};i.onerror=()=>fail(new ChatError('A saved photo could not be read.'));i.src=url});
+}
+
+// -- arrival portraits: one full-length photo per character, kept on this phone for every later game
+const hash=t=>{let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)};
+const portraitKey=c=>'full:'+c.name+':'+hash([c.gender,c.age,c.looks,c.clothes.map(x=>garment(c,x[0])).join()].join('|'));
+const painting=new Map(); // portraits on their way, so none is paid for twice
+let spent=0;
+function portrait(name){
+  const c=CAST.find(x=>x.name===name),key=portraitKey(c);
+  if(!painting.has(key))painting.set(key,(async()=>{
+    const old=await fetchKept(key);if(old)return old;
+    const r=await paint(`Photorealistic full-length photograph, head to shoes, of a fictional adult ${c.gender}, age ${c.age}, clearly an adult, just arrived at a friend's house and standing inside the open front door in the evening. ${picLooks(c)} Wearing exactly: ${c.clothes.map(x=>x[0]).filter(x=>!UNSEEN.test(x)).map(x=>garment(c,x)).join(', ')}, fully dressed. Relaxed friendly expression, natural standing pose, soft warm light. One person only, no text.`,[],'3:4');
+    spent+=r.cost;const small=await shrink(r.url,900);await keep(key,small);return small;
+  })().finally(()=>painting.delete(key)));
+  return painting.get(key);
+}
+// Called when a game starts or is opened. Only characters without a portrait cost anything.
+async function paintPeople(){
+  if(!cfg.key)return;
+  const results=await Promise.allSettled(g.players.slice(1).map(p=>portrait(p.name).then(url=>{if(shown===p.name&&!$('card').hidden)showPortrait(p.name);return url})));
+  const failed=results.find(r=>r.status==='rejected');
+  if(failed){say(g,`Couldn't paint the arrivals. ${failed.reason instanceof ChatError?failed.reason.message:''}`,'note');save();renderLog()}
+}
+async function showPortrait(name){
+  const img=$('cpic'),note=$('cpicnote');img.hidden=true;note.hidden=true;img.removeAttribute('src');
+  if(!name)return;
+  const key=portraitKey(CAST.find(x=>x.name===name)),url=await fetchKept(key);
+  if(shown!==name)return;
+  if(url){img.src=url;img.alt=name+' arriving';img.hidden=false}
+  else{note.textContent=painting.has(key)?`${name}'s arrival photo is still being painted…`:cfg.key?'No arrival photo yet. The camera button will paint it.':'Add your OpenRouter key to see arrival photos.';note.hidden=false}
+}
+async function emptyRoom(){
+  let plate=await fetchKept('plate2');
+  if(!plate){const r=await paint(`Photorealistic photograph of an empty room, no people. ${ROOM}`,[],'4:3');spent+=r.cost;plate=await shrink(r.url,1024);await keep('plate2',plate)}
+  return plate;
 }
 
 // -- the button
@@ -1675,35 +1829,22 @@ const setDeveloping=t=>{developing=t;$('snap').disabled=!!t;showTyping()};
 async function takePicture(){
   if(developing)return;
   if(!cfg.key){say(g,'Add your OpenRouter key in Settings to take pictures.','note');toEnd=true;renderLog();return}
-  const game=g,mine=night,who=g.players.slice(1).map(p=>p.name),group=[...who].sort().join('+');
-  let cost=0;
+  const game=g,mine=night;
   try{
-    setDeveloping('Getting the camera ready…');
-    let ready=0;
-    const faces=await Promise.all(who.map(async name=>{
-      let f=await fetchKept('face:'+name);
-      if(!f){
-        const c=CAST.find(x=>x.name===name);
-        const r=await paint(`Photorealistic head-and-shoulders portrait of a fictional adult ${c.gender}, age ${c.age}. ${c.looks} Relaxed neutral expression, soft warm indoor light, plain background, wearing a plain gray crew-neck top.`,[],'1:1');
-        cost+=r.cost;f=await shrink(r.url,640);await keep('face:'+name,f);
-        setDeveloping(`Painting faces for the first time, ${++ready} done…`);
-      }
-      return f;
-    }));
+    setDeveloping('Getting everyone ready…');
+    const [room,...people]=await Promise.all([emptyRoom(),...g.players.slice(1).map(p=>portrait(p.name))]);
     if(mine!==night)return;
     setDeveloping('Reading the mood…');
     const mood=await moods();
     if(mine!==night)return;
     setDeveloping('Taking the picture…');
-    const previous=await fetchKept('last:'+group),room=await fetchKept('room:'+group);
-    const has={previous:!!previous,room:!!room&&room!==previous};
-    const r=await paint(scenePrompt(mood,has),[...(has.previous?[previous]:[]),...(has.room?[room]:[]),...faces],'4:3');
-    cost+=r.cost;
-    const full=await shrink(r.url,1280),small=await shrink(r.url,1024);
-    await keep('last:'+group,small);if(!room)await keep('room:'+group,small);
+    const refs=await Promise.all(people.map((url,k)=>stripped(k+1)?headOnly(url):url));
+    const r=await paint(scenePrompt(mood),[room,...refs],'4:3');
+    const full=await shrink(r.url,1280);
     if(mine!==night||g!==game)return;
     const id=String(Date.now());await keep('pic:'+id,full);
     const old=(await keys()).filter(k=>String(k).startsWith('pic:')).sort();for(const k of old.slice(0,-30))await drop(k);
+    const cost=r.cost+spent;spent=0;
     g.log.push([`Hand ${g.hand}${cost?`, $${cost.toFixed(3)}`:''}`,'pic',id]);if(g.log.length>300)g.log.shift();toEnd=true;save();renderLog();
   }catch(e){
     if(mine===night){say(g,e instanceof ChatError?e.message:'Something went wrong with the picture.','note');toEnd=true;save();renderLog()}
@@ -1724,13 +1865,20 @@ function picture(id,label){
   return box;
 }
 $('snap').onclick=takePicture;
+$('cpic').onclick=()=>{$('viewimg').src=$('cpic').src;$('viewer').hidden=false};
 $('viewer').onclick=()=>{$('viewer').hidden=true};
-$('refaces').onclick=async()=>{for(const k of await keys())if(/^(face|room|last):/.test(k))await drop(k);$('setnote').textContent='The next picture will paint new faces and a new room.'};
+$('refaces').onclick=async()=>{for(const k of await keys())if(/^(full|face|room|last):|^plate/.test(k))await drop(k);$('setnote').textContent='New photos and a new room will be painted when you go back to the table or take a picture.'};
 
 // ---- start ----
 const known=loadCfg();
-g=load();
-if(g){const nerves=shuffle([0,1,2,3,4]);g.players.forEach((q,i)=>{if(i&&q.risk==null)q.risk=nerves[i-1]});deal(g);step()}else fresh();
-if(!known)openSettings(true);
+(async()=>{
+  await loadCast();
+  g=load();
+  if(g&&!restorePeople(g))g=null;
+  if(g){const nerves=shuffle([0,1,2,3,4]);g.players.forEach((q,i)=>{if(i&&q.risk==null)q.risk=nerves[i-1]});deal(g);step()}else fresh();
+  for(const t of castProblems)say(g,t,'note');
+  if(castProblems.length){save();renderLog()}
+  if(!known)openSettings(true);else paintPeople();
+})();
 </script>
 </body></html>
