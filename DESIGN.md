@@ -50,6 +50,10 @@ Everyone starts with $1,000 and blinds of $2/$5.
 
 A player out of chips can sell clothing to another player who offers to buy it.
 
+- **What can be sold:** Only pieces that show skin when removed. Shoes, socks, stockings, tights, jewellery, watches, headbands, hats, glasses, belts and scarves stay on. Of layered tops only the innermost is for sale, and anything over it comes off with it.
+- **First bust:** The first time each game someone runs out of chips between hands, the winner makes a scene of buying a piece, with terms the model invents from a random spark that doesn't repeat for 25 games. The loser resists before giving in. If you won, you are the buyer.
+- **What a sale means:** Clothing becomes a chip and is never bought to be worn. The point is the win and the loser's embarrassment, and the talk during and after a sale is written that way.
+
 - **Price:** The usual price is $300. Sellers may ask more for major items; buyers may offer less for minor ones.
 - **The chip:** The sale price becomes a fixed, unsplittable chip, held separately from cash. Its holder can choose to bet it when the bet covers it, and it goes in on an all-in.
 - **"Sale price" rule:** If a player's cash is gone and they owe less than a piece is worth, the piece goes in and its price drops to the amount owed for good. This happens when calling a shorter all-in, or paying a blind. If a piece was bet against someone all in for less, it is marked down only if its bettor loses. Two characters joke about the rule each time.
