@@ -946,7 +946,10 @@ function makePerson(gender,taken){
       else{add(piece(pick(G.tops)),'major');add(piece(pick(kind==='miniskirt'?G.miniskirts:G[kind==='skirt'?'skirts':kind])),'major')}
     }else{add(piece(pick(G.shirts)),'major');add(piece(pick(G[kind])),'major')}
     if(pct(G.layer_chance))add(piece(pick(G.layers)),'standard');
-    if(women&&/dress|skirt/.test(kind)){const l=wpick(G.legwear);if(l!=='none')add(piece(pick(G[l])),'minor')}
+    if(women&&/dress|skirt|shorts/.test(kind)){
+      const l=wpick(G.legwear);
+      if(l!=='none'&&G[l]&&(kind!=='shorts'||l==='socks')){const item=piece(pick(G[l]));add(l!=='tights'&&pct(G.fishnet_chance||0)?item.replace(/(socks|stockings)$/,'fishnet $1'):item,'minor')}
+    }
     add(piece(pick(women&&/jeans|leggings|shorts/.test(kind)?G.casual_shoes:G.shoes)),'standard');
     const [lo,hi]=G.accessory_count;
     for(const a of shuffle(G.accessories.slice()).slice(0,lo+rnd(hi-lo+1)))if(clothes.length<8)add(piece(a),'minor');
