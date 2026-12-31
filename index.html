@@ -152,7 +152,7 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <div><label>Your character<textarea name="about" rows="3" maxlength="500"></textarea></label>
 <p>The others know this about you. It goes to OpenRouter with what you type, so leave out real details.</p></div>
 <label>What you're wearing, separated by commas<input name="clothes" maxlength="300" autocapitalize="off"></label>
-<label>Underwear, the last thing you could sell<input name="under" maxlength="40" autocapitalize="off"></label>
+<label>Underwear, the last thing you could sell<input name="under" maxlength="60" autocapitalize="off"></label>
 <p id="setnote" role="status"></p>
 <div class="ends"><button type="button" id="togames">Save or open</button><button type="button" id="settest">Test key</button><button class="primary" id="setgo">Start playing</button></div>
 </div></form>
@@ -1032,12 +1032,14 @@ function makePerson(gender,taken){
     add(item,'minor');
   }
   const U=G.underwear,cloth=()=>`${pick(GEN.colors[side])} ${pick(U.materials)}`;
+  // the set that shows: colour, sometimes a print or trim, and material
+  const set=()=>[pick(GEN.colors[side]),U.trims?wpick(U.trims):'',pick(U.materials)].filter(Boolean).join(' ');
   let under;
   if(women){
-    const base=cloth();under=`${base} ${U.top} and ${base} ${pick(U.bottoms)}`;
+    const base=set();under=`${base} ${U.top} and ${base} ${pick(U.bottoms)}`;
     if(/dress|skirt/.test(kind)&&pct(U.slip_chance))under+=`, ${cloth()} slip`;
     else if(pct(U.camisole_chance))under+=`, ${cloth()} camisole`;
-  }else under=`${cloth()} ${pick(U.bottoms)}${pct(U.undershirt_chance)?' and a '+U.undershirt:''}`;
+  }else under=`${set()} ${pick(U.bottoms)}${pct(U.undershirt_chance)?' and a '+U.undershirt:''}`;
   const bell=Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()),H=GEN.height_inches[side];
   const inches=Math.round(H.average+h.height_shift+H.spread*Math.max(-2.2,Math.min(2.2,bell)));
   const hair=pick(GEN.hair[`${heritage} ${side}`]||GEN.hair[side]),feature=pick(GEN.features[side]);
@@ -1090,15 +1092,26 @@ function sellable(g,i){
 }
 const downTo=(g,i)=>!sellable(g,i).some(w=>!w.last);
 const owner=(w,me)=>w.of?g.players[w.of].name+"'s":me||'your';
+// The description of someone's underwear, once losing clothes has put it on show. Empty while it is covered.
+function showing(g,i){
+  if(!g.wear.some(w=>w.of===i&&w.at!==i))return '';
+  const all=worn(g,i),c=i?CAST.find(x=>x.name===g.players[i].name):null,under=i?c?.under:all.find(w=>w.last)?.item;
+  if(!under)return '';
+  const on=all.filter(w=>!w.last&&!/garter/i.test(w.item)).map(w=>w.item);
+  const top=on.some(x=>/shirt|blouse|sweater|henley|dress|hoodie|tee\b|top\b|tank|polo|jersey|gown|tunic|turtleneck/i.test(x));
+  const bottom=on.some(x=>/jeans|trousers|skirt|dress|pants|shorts|leggings|chinos|slacks|gown|overalls|kilt/i.test(x));
+  const upper=c?c.gender==='woman'||/undershirt/i.test(under):/\b(bra|slip|camisole|undershirt|bodysuit)\b/i.test(under);
+  return !bottom||!top&&upper?under:'';
+}
 function outfit(g,i){
-  const all=worn(g,i),outer=all.filter(w=>!w.last);
+  const all=worn(g,i),outer=all.filter(w=>!w.last),u=showing(g,i);
   const list=outer.map(w=>w.item).join(', ');
-  if(!downTo(g,i))return list;
-  const under=i||all.some(w=>w.last);
-  return list?`${under?'only underwear':'nothing'}, apart from ${list}`:under?'only underwear':'nothing at all';
+  if(!downTo(g,i))return u?`${list}, with underwear showing (${u})`:list;
+  const under=i||all.some(w=>w.last),bare=under?`only underwear${u?` (${u})`:''}`:'nothing';
+  return list?`${bare}, apart from ${list}`:under?bare:'nothing at all';
 }
 const worthOf=t=>/ring|necklace|bracelet|chain|scarf|hat|cap|sock|tie|belt|glove|tights/i.test(t)?'minor':/shirt|blouse|top|jeans|trousers|pants|skirt|dress|shorts|chinos/i.test(t)?'major':'standard';
-const yourClothes=()=>[...[...new Set(cfg.clothes.split(',').map(t=>t.trim().slice(0,40)).filter(t=>t&&t!==cfg.under.trim()))].slice(0,8).map(t=>[t,worthOf(t)]),...(cfg.under.trim()?[[cfg.under.trim().slice(0,40),'standard',true]]:[])];
+const yourClothes=()=>[...[...new Set(cfg.clothes.split(',').map(t=>t.trim().slice(0,40)).filter(t=>t&&t!==cfg.under.trim()))].slice(0,8).map(t=>[t,worthOf(t)]),...(cfg.under.trim()?[[cfg.under.trim().slice(0,60),'standard',true]]:[])];
 function dress(g,i){return (i?CAST.find(c=>c.name===g.players[i].name).clothes:yourClothes()).map(([item,worth,last])=>({of:i,at:i,item,worth,last:!!last,value:0,pot:false}))}
 // Everyone starts dressed, except for pieces someone else still holds from an earlier game with the same people.
 function dressAll(g,kept){
@@ -2048,7 +2061,7 @@ function readSave(text){
   if(!names.every(n=>NAMES.includes(n)))bad('This file has characters who are no longer in characters.json.');
   chars.forEach(c=>{if(!names.includes(c.someone)||c.someone===c.name)c.someone=undefined});
   const P=d.player||{},player={name:str(P.name,30).trim()||BLANK.name,about:underage(str(P.about,500))?BLANK.about:str(P.about,500),facts:facts(P.facts),
-    clothes:typeof P.clothes==='string'?str(P.clothes,300):BLANK.clothes,under:typeof P.under==='string'?str(P.under,40):BLANK.under,
+    clothes:typeof P.clothes==='string'?str(P.clothes,300):BLANK.clothes,under:typeof P.under==='string'?str(P.under,60):BLANK.under,
     ties:Object.fromEntries(NAMES.map(n=>[n,str(P.ties?.[n],80)]).filter(x=>x[1]))};
   return {saved:new Date(d.saved),chars,player,defs:d.game?.defs,bonds:cleanBonds(d.game?.bonds,names),game:readGame(d.game,chars,player,int,str)};
 }

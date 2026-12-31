@@ -163,3 +163,6 @@ Talk never closes a clothing deal that involves the player. When an offer is ide
 
 ## When a tie changes
 Only a serious personal event changes a tie (kiss, romance, breakup, confession, falling out, made up). The code also throws out any change that talks about the game, clothing or a passing mood, and drops such entries from saved games.
+
+## Underwear
+Each character's set has a colour, material and cut, sometimes a print or trim. Once lost clothing puts it on show, the full description appears in their card (and in what the characters are told). No plus-size or heavyset builds are generated.

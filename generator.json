@@ -37,7 +37,8 @@
   "anklet_chance": 55,
   "accessories": ["necklace", "bracelet", "wrist watch", "headband", "hoop earrings", "stud earrings", "ring", "choker", "silk scarf", "belt"],
   "underwear": {
-   "bottoms": ["panties", "thong panties"],
+   "bottoms": ["bikini panties", "high-cut panties", "french-cut panties", "thong panties", "string bikini panties", "boy-shorts"],
+   "trims": {"": 64, "animal-print": 12, "jeweled": 12, "pearl-trimmed": 12},
    "top": "bra",
    "materials": ["cotton", "lace", "satin", "silk"],
    "camisole_chance": 15,
@@ -58,8 +59,9 @@
   "anklet_chance": 0,
   "accessories": ["wrist watch", "bracelet", "necklace", "chain necklace", "leather bracelet", "ring", "stud earring", "headband", "tie", "belt", "fedora hat", "suspenders"],
   "underwear": {
-   "bottoms": ["boxers", "boxer briefs"],
-   "materials": ["cotton", "silk"],
+   "bottoms": ["boxers", "boxers", "boxer briefs", "boxer briefs", "bikini briefs"],
+   "trims": {"": 90, "animal-print": 10},
+   "materials": ["cotton", "silk", "satin"],
    "undershirt_chance": 40,
    "undershirt": "white cotton undershirt"
   }
@@ -104,8 +106,8 @@
  },
  "height_inches": {"women": {"average": 64.3, "spread": 2.6}, "men": {"average": 69.4, "spread": 2.9}},
  "build": {
-  "women": {"slim": 17, "athletic": 11, "average": 27, "curvy": 25, "plus-size": 20},
-  "men": {"slim": 17, "athletic": 14, "average": 28, "stocky": 23, "heavyset": 18}
+  "women": {"slim": 17, "athletic": 11, "average": 37, "curvy": 25},
+  "men": {"slim": 17, "athletic": 14, "average": 28, "stocky": 18}
  },
  "hair": {
   "women": ["long straight", "long wavy", "long curly", "shoulder-length layered", "shoulder-length wavy", "chin-length bob", "short pixie-cut", "long, braided", "high ponytail of"],
