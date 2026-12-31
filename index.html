@@ -51,6 +51,13 @@ button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
 .offers{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .offers button{min-height:28px;padding-block:3px}
 #log .fact{display:block;color:var(--brass);font-style:italic}
+#log .mission{color:var(--brass);border:1px solid var(--brass);border-radius:9px;padding:8px}
+#mission{position:fixed;inset:0;overflow-y:auto;z-index:6;background:var(--room);padding:max(16px,env(safe-area-inset-top,0px)) 16px max(20px,env(safe-area-inset-bottom,0px))}
+#mission>div{max-width:488px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#mission h1{font:600 28px/1.1 var(--display);margin:0}
+#mission p{margin:0;line-height:1.4}
+#mission img{width:100%;border-radius:9px}
+#mission button{min-height:46px}
 #games{position:fixed;inset:0;overflow-y:auto;background:var(--room);padding:max(16px,env(safe-area-inset-top,0px)) 16px max(20px,env(safe-area-inset-bottom,0px))}
 #games>div{max-width:488px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 #games h1{font:600 28px/1.1 var(--display);margin:0}
@@ -156,6 +163,12 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <small id="ctienote"></small></div>
 <button class="primary" id="cdone">Done</button>
 </div></form>
+<div id="mission" hidden role="dialog" aria-labelledby="mtitle"><div>
+<h1 id="mtitle"></h1><p id="mtext"></p><img id="mimg" hidden alt=""><p id="mnote" hidden></p><p id="mline"></p>
+<button type="button" id="mretry" hidden>Try the picture again</button>
+<button type="button" id="mgo" class="primary">Continue</button>
+<button type="button" id="mgames">New or saved game</button>
+</div></div>
 <form id="games" hidden autocomplete="off"><div>
 <h1>Save, open or start over</h1>
 <h2>Save this game</h2>
@@ -716,6 +729,7 @@ function controls(){
 }
 function proceed(){g.hold=false;toEnd=true;if(g.street!=='idle'&&g.turn<0)dealStreet(g);step()}
 function step(){
+  checkMission();if(g.mission?.show){render();openMission();return}
   clearTimeout(timer);market(g);remark();save();render();pump();
   if(g.street!=='idle'&&g.turn>0&&!g.offer&&!g.hold){
     // give a comment on the last move a moment to arrive before the next one
@@ -755,6 +769,71 @@ const FACES={
 const CHATTY=['quiet','average','talkative'],TOLERANCE=['low','medium','high'];
 const pick=a=>a[rnd(a.length)];
 // Gives each opponent a backstory and secret traits. Safe to run on a game saved before chat existed.
+// ---- the mission: one particular piece off one particular player, for you to end up with ----
+const WHY={crush:'You have a crush on {t}.',secretLover:'{t} is your secret lover, and you want a trophy only you two will fully appreciate.',mistress:'There is something secret between you and {t}, and you want a trophy of it.',domsub:'You and {t} have a private arrangement, and tonight you want to take it a step further.',lover:'You and {t} are lovers, and you want to be the only one who gets this.',spouse:'You are married to {t}, and nobody else is walking off with this.',exes:'{t} is your ex, and you have a score to settle.',friendlyExes:'You and {t} used to date, and you want one more keepsake.',fling:'You and {t} never talked about that one night. Tonight you have an opening.',boss:'With you and {t}, work is work, but tonight you want the upper hand.',servant:'{t} and you have a household arrangement, and tonight the stakes get personal.',landlord:'You and {t} argue about rent. Tonight you collect something else.'};
+function makeMission(g){
+  const spare=i=>sellable(g,i).filter(w=>!w.last),open=[1,2,3,4,5].filter(i=>spare(i).length);
+  if(!open.length)return;
+  const bond=i=>{const r=bondOf('You',g.players[i].name);return r&&between(r,'You',g.players[i].name)?r:null};
+  const love=open.filter(i=>KINDS[bond(i)?.kind]?.love),tied=open.filter(bond);
+  const crush=love.filter(i=>bond(i).kind==='crush'),t=pick(crush.length?crush:love.length?love:tied.length?tied:open);
+  const pieces=spare(t),major=pieces.filter(w=>w.worth!=='minor');
+  return {t,item:pick(major.length?major:pieces).item};
+}
+function missionText(g){
+  const m=g.mission,t=g.players[m.t].name,r=bondOf('You',t);
+  const why=WHY[r?.kind]||(r&&between(r,'You',t)?'You and {t} have history, and you mean to win this round of it.':'{t} has been looking far too sure of themselves tonight.');
+  return `Your secret mission. ${why.replaceAll('{t}',t)} Get ${t}'s ${m.item} for yourself, by winning it in a pot or buying it. Someone else winning it doesn't count.`;
+}
+function checkMission(){
+  const m=g.mission;if(!m||m.done)return;
+  if(g.wear.some(w=>w.of===m.t&&w.item===m.item&&w.at===0))m.done='won';
+  else if(g.street==='idle'&&!g.offer&&cashOf(g,0)===0&&!sellable(g,0).length)m.done='lost';
+  else return;
+  m.show=true;save();
+}
+let missionUp=false;
+function openMission(){
+  if(missionUp)return;missionUp=true;
+  const m=g.mission,p=g.players[m.t],won=m.done==='won';
+  $('mtitle').textContent=won?'Mission accomplished':'Mission failed';
+  $('mtext').textContent=won?`${p.name}'s ${m.item} is yours.`:`You have nothing left to play with, and ${p.name} is enjoying it.`;
+  $('mline').textContent=m.line||'';$('mimg').hidden=true;$('mimg').removeAttribute('src');$('mission').hidden=false;$('mission').scrollTop=0;
+  missionPicture();
+}
+function closeMission(){missionUp=false;$('mission').hidden=true;g.mission.show=false;save();step()}
+let missionPainting=false;
+async function missionPicture(){
+  const game=g,m=g.mission,p=g.players[m.t],won=m.done==='won';
+  const note=t=>{$('mnote').textContent=t;$('mnote').hidden=!t};
+  const show=url=>{$('mimg').src=url;$('mimg').alt=p.name+' across the table';$('mimg').hidden=false;note('')};
+  $('mretry').hidden=true;
+  const old=m.pic&&await fetchKept('pic:'+m.pic);
+  if(old)return show(old);
+  if(!cfg.key)return note('Add your OpenRouter key in Settings to get the picture.');
+  note(`Getting ${p.name} to hold still…`);
+  if(missionPainting)return;missionPainting=true;
+  if(chatOn()&&!m.line)ask([{role:'system',content:persona(g,p)},{role:'user',content:`${won?`${nameOf('You')} has ended up with your ${m.item}, exactly as they hoped, and is about to take a phone picture of you across the table. Say one reluctant, flustered, teasing line as you pose.`:`${nameOf('You')} has lost everything they had to play with. Gloat and tease them about sitting there like that, in one line, while posing for a picture.`} ${CHIP} Reply with only the words you say.`}],90).then(t=>{if(g!==game)return;m.line=`${p.name}: ${trimTo(t,LIMIT.you).replace(/^["\s]+|["\s]+$/g,'')}`;$('mline').textContent=m.line;save()}).catch(()=>{});
+  try{
+    const c=CAST.find(x=>x.name===p.name),face=await portrait(p.name),room=await emptyRoom(),ref=stripped(m.t)?await headOnly(face):face;
+    const r=await paint([
+      `A casual, photorealistic cellphone snapshot of one fictional adult, a ${c.gender}, age ${c.age}, clearly an adult, sitting directly across a low coffee table from whoever is holding the phone. ${ROOM.split(' Wide shot')[0]}`,
+      `Reference image 1 is the room. Reference image 2 is the person (${stripped(m.t)?'face only':'face and outfit'}): copy face, hair and build. ${picLooks(c)}`,
+      `Wearing exactly: ${dressed(m.t)}. Nothing else added.`,
+      won?'Posing, a little reluctantly, for the snapshot: sheepish half smile, blushing, looking into the camera.':'Grinning triumphantly into the camera and teasing whoever holds it, chin up, making a playful little victory gesture.',
+      'Only this one person is in the picture. Tasteful and non-sexual: no nudity, chest and hips always covered by opaque fabric, an ordinary seated pose. No captions or text.'
+    ].join('\n'),[room,ref],'3:4');
+    const full=await shrink(r.url,1024),id=String(Date.now());await keep('pic:'+id,full);
+    if(g!==game)return;
+    const cost=r.cost+spent;spent=0;
+    m.pic=id;g.log.push([`${won?'Mission accomplished':'Mission failed'}${cost?`, $${cost.toFixed(3)}`:''}`,'pic',id]);if(g.log.length>300)g.log.shift();toEnd=true;save();renderLog();
+    if(missionUp)show(full);
+  }catch(e){
+    if(g===game&&missionUp){note(e instanceof ChatError?e.message:'Something went wrong with the picture.');$('mretry').hidden=false}
+    if(!(e instanceof ChatError))console.error(e);
+  }finally{missionPainting=false}
+}
+
 function deal(g){
   const cast=g.players.slice(1),free=shuffle(STORIES.filter(s=>!cast.some(p=>p.story===s.id)));
   colorize(cast.map(p=>p.name));
@@ -778,6 +857,7 @@ function deal(g){
   }
   for(const p of cast)p.someone??=pick(cast.filter(o=>o!==p)).name;
   g.night??=[];g.recent??=[];g.bonds??=makeBonds(g);g.partner??='';g.facts??=[];g.unread??=[];if(!g.wear)dressAll(g);
+  if(!g.mission){const m=makeMission(g);if(m){g.mission=m;g.log.unshift([missionText(g),'mission'])}}
   // Long speeches from before comments were kept short still show in the log, but no longer set the style.
   if(!g.short){g.short=true;for(const l of g.log)if(l[1]==='chat'&&l[2]!=='You'&&count(l[0])>LIMIT.hand)l[3]='old'}
 }
@@ -1411,7 +1491,7 @@ function scene(g,i,why,off,brief){
     `Chips: ${g.players.map(o=>`${nm(o)} ${o.stack?'$'+o.stack:on&&!o.folded?'all in':'out'}${on&&o.folded&&o.stack?' (folded)':''}`).join(', ')}.`,
     g.recent.length?`Results of the last hands: ${g.recent.join(' ')}`:'',
     g.night.length?`Earlier tonight: ${g.night.join(' ')}`:'',
-    `This hand so far: ${g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>!['chat','fact','pic','note'].includes(l[1])).slice(-16).map(l=>third(l[0])).join(' ')}`,
+    `This hand so far: ${g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>!['chat','fact','pic','note','mission'].includes(l[1])).slice(-16).map(l=>third(l[0])).join(' ')}`,
     own,
     table,
     lines.length?`Recent talk:\n${lines.join('\n')}`:'Nobody has said anything yet.',
@@ -1741,7 +1821,7 @@ function openCard(i){
     $('clooks').textContent=c.looks;$('cstory').textContent=storyOf(p);
   }
   const mine=g.bonds.filter(r=>[r.a,r.b].includes('You'));
-  const lines=you?mine.map(r=>between(r,'You',r.a==='You'?r.b:r.a))
+  const lines=you?[...(g.mission?[missionText(g)+(g.mission.done?` (${g.mission.done==='won'?'Accomplished':'Failed'}.)`:'')]:[]),...mine.map(r=>between(r,'You',r.a==='You'?r.b:r.a))]
     :[between(bondOf('You',p.name),'You',p.name),...g.bonds.filter(r=>[r.a,r.b].includes(p.name)&&![r.a,r.b].includes('You')).map(bystander)];
   $('cbondhead').textContent=you?'Your ties':'Between people';
   $('cbondlist').replaceChildren(...lines.filter(Boolean).map(t=>el('div','',t)));$('cbond').hidden=!lines.some(Boolean);
@@ -1823,6 +1903,7 @@ function readGame(G,chars,player,int,str){
     if(G.short)g.short=true;
     if(Array.isArray(G.sold))g.sold=G.sold.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,6);
     if(G.hold)g.hold=true;
+    const M5=G.mission;if(M5&&Number.isInteger(M5.t)&&M5.t>0&&M5.t<6&&typeof M5.item==='string')g.mission={t:M5.t,item:M5.item.slice(0,120),...(['won','lost'].includes(M5.done)?{done:M5.done}:{}),...(/^\d{1,20}$/.test(M5.pic)?{pic:M5.pic}:{})};
     if(G.bonds)g.bonds=cleanBonds(G.bonds,chars.map(c=>c.name));
     colorize(chars.map(c=>c.name));
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;
@@ -1851,6 +1932,7 @@ function fresh(chars,facts,unread,kept,bonds){
   g=next;if(bonds?.length)g.bonds=cleanBonds(bonds,g.players.slice(1).map(p=>p.name));dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
   say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();paintPeople();
 }
+$('mgo').onclick=closeMission;$('mretry').onclick=()=>missionPicture();$('mgames').onclick=()=>{closeMission();openGames()};
 let opened=null;
 const gamesNote=t=>{$('gnote').textContent=t};
 async function openGames(){

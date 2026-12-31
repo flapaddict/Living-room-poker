@@ -46,6 +46,10 @@ Everyone starts with $1,000 and blinds of $2/$5.
 - Standard No-Limit Hold’em, including side pots. Chips nobody called go back to the bettor.
 - Characters estimate their chances by simulating hands against the players likely to stay in. Risk appetite and skill then shape the decision.
 
+## Missions
+- Each game starts with a secret mission, shown first in the chat and on your card: end up with one particular piece of one particular character, chosen from your relationships. Winning it in a pot or buying it both count.
+- Success opens a screen with a picture of the target alone across the table. If you run out of chips and clothing first, the screen says you failed and the target gloats. Both offer Continue or New or saved game.
+
 ## Pacing
 - Characters say at most one line per game action.
 - Once someone is all in, the game stops after every action and every card. Each gets a line, and you press Continue to go on.
