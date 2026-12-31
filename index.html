@@ -947,8 +947,8 @@ function makePerson(gender,taken){
     }else{add(piece(pick(G.shirts)),'major');add(piece(pick(G[kind])),'major')}
     if(pct(G.layer_chance))add(piece(pick(G.layers)),'standard');
     if(women&&/dress|skirt|shorts/.test(kind)){
-      const l=wpick(G.legwear);
-      if(l!=='none'&&G[l]&&(kind!=='shorts'||l==='socks')){const item=piece(pick(G[l]));add(l!=='tights'&&pct(G.fishnet_chance||0)?item.replace(/(socks|stockings)$/,'fishnet $1'):item,'minor')}
+      let l=wpick(G.legwear);if(kind==='shorts'&&l!=='none')l='socks'; // bare legs as often with shorts as with anything
+      if(l!=='none'&&G[l]){const item=piece(pick(G[l]));add(l!=='tights'&&pct(G.fishnet_chance||0)?item.replace(/(socks|stockings)$/,'fishnet $1'):item,'minor')}
     }
     add(piece(pick(women&&/jeans|leggings|shorts/.test(kind)?G.casual_shoes:G.shoes)),'standard');
     const [lo,hi]=G.accessory_count;

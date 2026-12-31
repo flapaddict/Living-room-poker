@@ -24,7 +24,7 @@
   ],
   "layer_chance": 35,
   "layers": ["leather jacket", "denim jacket", "velvet jacket", "suede jacket", "satin jacket", "linen jacket", "bolero jacket", "cardigan", "knit sweater", "cashmere sweater"],
-  "legwear": {"stockings": 22, "socks": 22, "tights": 18, "none": 38},
+  "legwear": {"stockings": 26, "socks": 23, "tights": 18, "none": 33},
   "fishnet_chance": 8,
   "socks": ["calf-length socks", "knee-length socks", "over-the-knee socks", "thigh-high socks"],
   "stockings": ["thigh-high stockings", "thigh-high stockings", "sheen stockings", "seamed stockings"],
