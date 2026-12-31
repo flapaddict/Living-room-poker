@@ -595,13 +595,13 @@ function cardEl(c){
   if(c===undefined)return el('span','pc slot');
   return el('span','pc'+((c&3)===1||(c&3)===2?' red':''),cardText(c)+'\uFE0E');
 }
-function named(i,name){
+function named(i,name,label=name){
   const b=el('b');
   const tag=(c,t,title)=>{const s=el('span','tag '+c,t);s.title=title;b.append(s)};
   if(g.button===i&&g.hand)tag('d','D','Dealer');
   if(g.sb===i)tag('sb','SB','Small blind');
   if(g.bb===i)tag('bb','BB','Big blind');
-  if(i){const n=tint('button',name,name,'who');n.type='button';n.setAttribute('aria-label','About '+name);b.append(n)}else b.append(tint('span',name,name,'who'));return b;
+  if(i){const n=tint('button',name,name,'who');n.type='button';n.setAttribute('aria-label','About '+name);b.append(n)}else b.append(tint('span',name,label,'who'));return b;
 }
 // Fixed seats, clockwise round the table, with you nearest the buttons.
 const SEATS=[1,2,3,4,5,0];
@@ -617,7 +617,7 @@ function render(){
     if(i===0||show)p.cards.forEach(c=>hole.append(cardEl(c)));
     else if(p.cards.length&&!p.folded)hole.append(el('span','back'),el('span','back'));
     line.dataset.i=i;
-    line.append(named(i,p.name),hole,el('span','stack',gone?'out':'$'+cashOf(g,i)),el('span','act',p.last+(p.bet?' $'+p.bet:'')));
+    line.append(named(i,p.name,i?p.name:`${cfg.name||BLANK.name} (you)`),hole,el('span','stack',gone?'out':'$'+cashOf(g,i)),el('span','act',p.last+(p.bet?' $'+p.bet:'')));
     return line;
   }));
   $('pot').textContent=g.street==='idle'?'':'Pot $'+pot(g);
