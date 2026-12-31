@@ -89,6 +89,7 @@ button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
 #log .win{font-weight:600;color:var(--brass)}
 #log .head{margin-top:8px;font-family:var(--display);color:var(--ink)}
 #log .board{color:#9fd0bb}
+#log .hint{color:#e8d48a}
 #controls{position:relative;display:flex;flex-direction:column;gap:4px}
 .btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 .deal{grid-template-columns:3fr 1fr;gap:14px}
@@ -349,10 +350,75 @@ function dealStreet(g){
   for(const p of g.players){p.bet=0;p.acted=false;if(!p.folded&&p.stack>0)p.last=''}
   g.currentBet=0;g.minRaise=blinds(g)[1];
   say(g,`The ${g.street}: ${g.board.map(cardText).join(' ')}`,'board');
+  const you=g.players[0];if(!you.folded&&you.cards?.length===2)g.log.at(-1)[2]=handHint(you.cards,g.board);
   g.turn=-1;
   advance(g,g.button);
 }
 const cardText=c=>'23456789TJQKA'[c>>2].replace('T','10')+'♣♦♥♠'[c&3];
+// The line only the player sees beside the flop, turn and river: what they hold, and what one more card could make it.
+// It is kept out of the log text, so the other players' models never see the player's cards.
+const ONE=['2','3','4','5','6','7','8','9','10','jack','queen','king','ace'];
+const many=r=>ONE[r]+'s',an=r=>(r===6||r===12?'an ':'a ')+ONE[r];
+const SUITNAME=['club','diamond','heart','spade'];
+// Category and the ranks that make it, leaving out kickers.
+function made(cs){
+  const v=evaluate(cs),cat=Math.floor(v/13**5),k=[4,3,2,1,0].map(i=>Math.floor(v/13**i)%13);
+  return {cat,k:k.slice(0,[1,1,2,1,1,5,2,1,1][cat])};
+}
+function handName({cat,k}){
+  const [a,b]=k;
+  switch(cat){
+    case 0:return ONE[a]+'-high';
+    case 1:return 'a pair of '+many(a);
+    case 2:return `two pair, ${many(a)} and ${many(b)}`;
+    case 3:return 'three '+many(a);
+    case 4:return `${an(a).replace(ONE[a],ONE[a]+'-high')} straight`;
+    case 5:return `${an(a).replace(ONE[a],ONE[a]+'-high')} flush`;
+    case 6:return `a full house, ${many(a)} over ${many(b)}`;
+    case 7:return 'four '+many(a);
+    default:return a===12?'a royal flush':`${an(a).replace(ONE[a],ONE[a]+'-high')} straight flush`;
+  }
+}
+const beats=(x,y)=>{if(x.cat!==y.cat)return x.cat>y.cat;for(let i=0;i<x.k.length;i++)if(x.k[i]!==y.k[i])return x.k[i]>y.k[i];return false};
+const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
+function handHint(hole,board){
+  const all=[...hole,...board],mine=made(all),table=made(board);
+  let out=`You have ${handName(mine)}`;
+  if(!beats(mine,table)){
+    const tail={1:'the pair is on the table',2:'both pairs are on the table',3:"they're all on the table",7:"they're all on the table"}[mine.cat]||"it's all on the table";
+    out+=`, but ${tail}`;
+    if(board.length===5&&evaluate(all)===evaluate(board))out+=' (you can only play the board)';
+  }
+  out+='.';
+  if(board.length===5)return out;
+  const unseen=[...Array(52).keys()].filter(c=>!all.includes(c));
+  const to=new Map();
+  for(const u of unseen){
+    const m=made([...all,u]);
+    if(m.cat>mine.cat&&beats(m,made([...board,u])))to.set(u,m.cat);
+  }
+  const higher=new Set();
+  for(const cat of [8,7,6,5,4,3,2,1]){
+    const cards=unseen.filter(c=>to.get(c)===cat);if(!cards.length)continue;
+    let left=cards;const words=[];
+    // A whole suit or rank counts as covered when its other cards make something even better.
+    const covers=group=>group.every(c=>cards.includes(c)||higher.has(c))&&group.filter(c=>left.includes(c)).length>1;
+    for(let su=0;su<4;su++){
+      const g=unseen.filter(c=>(c&3)===su);
+      if(g.length>4&&covers(g)){words.push('another '+SUITNAME[su]);left=left.filter(c=>(c&3)!==su)}
+    }
+    const ranks=[];
+    for(let r=12;r>=0;r--){
+      if(covers(unseen.filter(c=>c>>2===r))){ranks.push(r);left=left.filter(c=>c>>2!==r)}
+    }
+    if(ranks.length)words.push(...ranks.map((r,i)=>i?ONE[r]:an(r)));
+    words.push(...left.map(c=>`the ${ONE[c>>2]} of ${SUITNAME[c&3]}s`));
+    const list=either(words);
+    out+=` ${list[0].toUpperCase()+list.slice(1)} would give you ${cat===8&&cards.every(c=>made([...all,c]).k[0]===12)?'a royal flush':CATS[cat]}.`;
+    cards.forEach(c=>higher.add(c));
+  }
+  return out;
+}
 function legal(g,i){
   const p=g.players[i],toCall=Math.min(g.currentBet-p.bet,p.stack);
   const maxTo=p.bet+p.stack;
@@ -647,6 +713,7 @@ function logLine([t,c,who]){
   if(c!=='chat'){
     const n=c==='win'||c==='note'||c==='fact'?null:t.match(/^([A-Z][a-z]+)(?= )/)?.[1],p=el('p',c);
     if(n&&COLOR[n])p.append(tint('span',n,n),t.slice(n.length));else p.textContent=t;
+    if(c==='board'&&who)p.append(el('span','hint',' — '+who));
     return p;
   }
   const p=tint('p',who,undefined,'chat'),act=who!=='You'&&t.match(/^\*+([^*]+)\*+[.!]?$/);
@@ -1969,7 +2036,7 @@ function readGame(G,chars,player,int,str){
       result:G.result?{show:!!G.result.show}:null,facts:player.facts,partner:NAMES.includes(G.partner)?G.partner:'',
       night:(G.night||[]).slice(-8).map(t=>str(t,200)),recent:(G.recent||[]).slice(-3).map(t=>str(t,400)),
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
-      log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:[])])};
+      log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:l[1]==='board'&&l[2]?[str(l[2],600)]:[])])};
     if(G.short)g.short=true;
     if(Array.isArray(G.sold))g.sold=G.sold.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,6);
     if(G.hold)g.hold=true;
