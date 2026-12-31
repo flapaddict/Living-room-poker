@@ -154,3 +154,9 @@ A strip above the bets shows the current offer. Undo works until play moves on. 
 - The site is served by GitHub Pages. No API key or real personal details belong in the repository.
 
 What has been checked: thousands of simulated hands kept every chip accounted for, and the chat, deals and saving were tested with stand-in replies. How well the real model haggles, and how the shorter remarks sound, still needs real play.
+
+## Hand hint
+Beside the flop, turn and river the player (only) sees what they hold, whether it is all on the table, and which single cards would make something better. It is kept out of the log text, so it never reaches a character's model.
+
+## Closing a deal
+Talk never closes a clothing deal that involves the player. When an offer is identified (the game's own, the player's words, or a character naming a price), buttons appear: buy or sell the item for the stated price, or "No deal". Chat can haggle the price on the button. Deals between two characters are unchanged.
