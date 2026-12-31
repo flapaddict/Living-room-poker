@@ -2098,8 +2098,8 @@ const HAS_HUE=/\b(black|white|red|blue|green|gr[ae]y|navy|burgundy|cream|ivory|t
 const JEWELRY=/necklace|bracelet|anklet|watch|earring|pendant|ring\b|glasses/i;
 const UNSEEN=/garter/i;
 const garment=(c,item)=>HAS_HUE.test(item)||JEWELRY.test(item)?item:`${HUES[parseInt(hash(c.name+item),36)%HUES.length]} ${item}`;
-const picLooks=c=>c.looks.replace(/,?\s*\b(very )?(large|big|medium|small|full)\s+(breasts|bust|chest)\b/gi,'');
-const picUnder=c=>'plain opaque '+c.under.replace(/\b(lace|lacy|push[- ]?up|strapless|satin|silk|mesh)\s*/gi,'').replace(/\b(thong|g-?string)(\s+panties)?\b|\bpanties\b/gi,'full-coverage briefs');
+const picLooks=c=>c.looks;
+const picUnder = c => c.under;
 const SHOES=/shoe|sneaker|boot|loafer|sandal|heel|slipper|flats/i;
 const stripped=i=>{const c=CAST.find(x=>x.name===g.players[i].name),on=worn(g,i).map(w=>w.item);return c.clothes.some(x=>!on.includes(x[0]))};
 function dressed(i){
