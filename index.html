@@ -885,7 +885,7 @@ function readPerson(a,no){
   if(gender!=='woman'&&gender!=='man')return skip('gender must be "woman" or "man"');
   if(!Number.isInteger(age)||age<21||age>39)return skip('age must be a number from 21 to 39');
   if(!looks)return skip('looks is empty');
-  const clothes=(Array.isArray(a.clothing)?a.clothing:[]).map(x=>[text(x?.item??x,60),x?.value]).filter(x=>x[0]).slice(0,8).map(([item,v])=>[item,['minor','standard','major'].includes(v)?v:worthOf(item)]);
+  const clothes=(Array.isArray(a.clothing)?a.clothing:[]).map(x=>[text(x?.item??x,60),x?.value]).filter(x=>x[0]).slice(0,10).map(([item,v])=>[item,['minor','standard','major'].includes(v)?v:worthOf(item)]);
   if(!clothes.length)return skip('the clothing list is empty');
   let under=text(a.underwear,140)||(gender==='woman'?'a plain bra and matching shorts':'plain boxer shorts');
   if(unfit(under))return skip('underwear has to be ordinary, covering underwear');
@@ -951,8 +951,15 @@ function makePerson(gender,taken){
       if(l!=='none'&&G[l]){const item=piece(pick(G[l]));add(l!=='tights'&&pct(G.fishnet_chance||0)?item.replace(/(socks|stockings)$/,'fishnet $1'):item,'minor')}
     }
     add(piece(pick(women&&/jeans|leggings|shorts/.test(kind)?G.casual_shoes:G.shoes)),'standard');
-    const [lo,hi]=G.accessory_count;
-    for(const a of shuffle(G.accessories.slice()).slice(0,lo+rnd(hi-lo+1)))if(clothes.length<8)add(piece(a),'minor');
+  }
+  // jewellery and the like go with any outfit; a key sometimes hangs from an anklet, bracelet or necklace
+  const [lo,hi]=G.accessory_count,extra=shuffle(G.accessories.slice()).slice(0,lo+rnd(hi-lo+1));
+  if(pct(G.anklet_chance||0))extra.unshift('anklet');
+  for(const a of extra){
+    if(clothes.length>=10||clothes.some(c=>c.item.endsWith(a)))continue;
+    let item=/necklace|bracelet|anklet|watch|ring/.test(a)?`${pick(GEN.metals||['gold','silver'])} ${a}`:piece(a);
+    if(/necklace|bracelet|anklet/.test(a)&&pct(GEN.key_chance||0))item+=' with a key on it';
+    add(item,'minor');
   }
   const U=G.underwear,cloth=()=>`${pick(GEN.colors[side])} ${pick(U.materials)}`;
   let under;
@@ -1971,7 +1978,7 @@ function readGame(G,chars,player,int,str){
     colorize(chars.map(c=>c.name));
     if(int(G.sb,0,5))g.sb=G.sb;if(int(G.bb,0,5))g.bb=G.bb;
     if(Array.isArray(G.wear)&&G.wear.length){
-      need(G.wear.length<=60);
+      need(G.wear.length<=90);
       g.wear=G.wear.map(w=>{
         need(int(w.of,0,5)&&int(w.at,0,5)&&int(w.value,0,M)&&(w.of===w.at?!w.value&&!w.pot:w.value>0)&&str(w.item,60)&&!(w.last&&w.of));
         const c=w.of&&CAST.find(c=>c.name===players[w.of].name).clothes.find(x=>x[0]===w.item);need(!w.of||c); // only listed clothing for computer characters

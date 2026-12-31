@@ -6,6 +6,8 @@
   "women": ["black", "red", "white", "emerald", "sapphire", "burgundy", "navy", "champagne", "silver", "gold", "purple", "lavender", "coral", "pink", "teal", "cream"],
   "men": ["black", "white", "navy", "charcoal", "gray", "burgundy", "olive", "tan", "brown", "blue", "cream", "teal"]
  },
+ "metals": ["gold", "silver", "rose gold", "black"],
+ "key_chance": 33,
  "fits": {"skin-tight": 15, "tight": 25, "form-fitting": 25, "fitted": 25, "loose": 10},
  "lengths": {"mini": 30, "mid-thigh": 25, "above-the-knee": 20, "midi": 12, "calf-length": 6, "long": 7},
  "styles": {"bodycon": 30, "skater": 25, "pleated": 22, "pencil": 23},
@@ -31,8 +33,9 @@
   "tights": ["opaque tights", "patterned tights"],
   "shoes": ["high-heels", "stiletto heels", "strappy heels", "heeled ankle boots", "knee-high boots", "ballet flats", "wedge sandals"],
   "casual_shoes": ["sneakers", "ankle boots", "high-heels", "strappy sandals", "ballet flats"],
-  "accessory_count": [0, 2],
-  "accessories": ["necklace", "bracelet", "hoop earrings", "choker", "silk scarf", "anklet", "wrist watch", "headband", "belt"],
+  "accessory_count": [1, 3],
+  "anklet_chance": 55,
+  "accessories": ["necklace", "bracelet", "wrist watch", "headband", "hoop earrings", "stud earrings", "ring", "choker", "silk scarf", "belt"],
   "underwear": {
    "bottoms": ["panties", "thong panties"],
    "top": "bra",
@@ -51,8 +54,9 @@
   "layer_chance": 45,
   "layers": ["blazer", "leather jacket", "denim jacket", "velvet jacket", "bomber jacket", "waistcoat", "suede vest", "knit sweater", "cardigan"],
   "shoes": ["loafers", "dress shoes", "leather boots", "sneakers", "boat shoes", "sandals"],
-  "accessory_count": [0, 2],
-  "accessories": ["wrist watch", "tie", "leather bracelet", "chain necklace", "belt", "fedora hat", "suspenders"],
+  "accessory_count": [1, 2],
+  "anklet_chance": 0,
+  "accessories": ["wrist watch", "bracelet", "necklace", "chain necklace", "leather bracelet", "ring", "stud earring", "headband", "tie", "belt", "fedora hat", "suspenders"],
   "underwear": {
    "bottoms": ["boxers", "boxer briefs"],
    "materials": ["cotton", "silk"],
