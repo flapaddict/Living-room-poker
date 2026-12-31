@@ -160,3 +160,6 @@ Beside the flop, turn and river the player (only) sees what they hold, whether i
 
 ## Closing a deal
 Talk never closes a clothing deal that involves the player. When an offer is identified (the game's own, the player's words, or a character naming a price), buttons appear: buy or sell the item for the stated price, or "No deal". Chat can haggle the price on the button. Deals between two characters are unchanged.
+
+## When a tie changes
+Only a serious personal event changes a tie (kiss, romance, breakup, confession, falling out, made up). The code also throws out any change that talks about the game, clothing or a passing mood, and drops such entries from saved games.

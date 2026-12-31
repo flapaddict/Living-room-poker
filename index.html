@@ -633,27 +633,30 @@ function makeBonds(g){
   }
   return bonds;
 }
+// Table banter is not a change in how two people stand. A sentence about the game, the clothes or a passing mood is thrown out.
+const PASSING=/\$|\b(poker|game|round|hand|cards?|pot|bets?|betting|bluff\w*|chips?|rais(e|es|ed|ing)|fold(s|ed|ing)?|all[- ]in|wins?|winning|won|los(e|es|ing|t)|money|cash|dollars?|price|deal|buy\w*|bought|sell\w*|sold|offer\w*|challeng\w+|playful\w*|teas\w+|flirt\w*|banter\w*|confident\w*|determined|frustrat\w+|annoy\w+|amused|intrigued|curious|competitive|clothes|clothing|strip\w*|underwear|shirt|t-shirt|blouse|sweater|jacket|vest|dress|skirt|jeans|pants|trousers|shorts|kilt|bra|panties|thong|boxers|camisole|slip|tights|leggings)\b/i;
+const BIG=['KISS','ROMANCE','BREAKUP','CONFESSION','FALLING OUT','MADE UP'];
 // Keeps only sound entries from a saved game.
 function cleanBonds(list,names){
   const all=['You',...names];
   return (Array.isArray(list)?list:[]).filter(r=>r&&all.includes(r.a)&&all.includes(r.b)&&r.a!==r.b&&(Object.hasOwn(KINDS,r.kind)||typeof r.now==='string')).slice(0,15)
-    .map(r=>{const now=typeof r.now==='string'?r.now.slice(0,160):'';return {a:r.a,b:r.b,kind:Object.hasOwn(KINDS,r.kind)?r.kind:'typed',...(r.secret?{secret:true}:{}),...(now&&!underage(now)&&!FAMILY.test(now)?{now}:{})}});
+    .map(r=>{let now=typeof r.now==='string'?r.now.slice(0,160):'';if(!/^To .+ is: /.test(now)&&PASSING.test(now))now='';return {a:r.a,b:r.b,kind:Object.hasOwn(KINDS,r.kind)?r.kind:'typed',...(r.secret?{secret:true}:{}),...(now&&!underage(now)&&!FAMILY.test(now)?{now}:{})}}).filter(r=>r.kind!=='typed'||r.now);
 }
 // The text model reads the new talk and says whether it changed how two people stand.
 function bondPrompt(talk){
   const me=nameOf('You'),names=[...g.players.slice(1).map(p=>p.name),me];
   const now=g.bonds.map(r=>`${nameOf(r.a)} & ${nameOf(r.b)}: ${r.now||(KINDS[r.kind].all||KINDS[r.kind].a.replace(/\bYou\b/,nameOf(r.a))).replaceAll('{a}',nameOf(r.a)).replaceAll('{b}',nameOf(r.b)).replaceAll('{o}',nameOf(r.b))}`);
-  return [{role:'system',content:`You track how adult friends at a poker night stand with each other. The people are ${names.join(', ')}. None of them are related. Only when the new talk clearly changes things between two of them (a confession, a kiss, a date agreed, a fight, a breakup, an apology, a promise) answer with a line "CHANGE | name | name | one short sentence using both names, saying how they stand now". At most two lines. Flirting or teasing alone changes nothing. Usually answer NONE.`},
+  return [{role:'system',content:`You track how adult friends at a poker night stand with each other. The people are ${names.join(', ')}. None of them are related. Almost always nothing has changed, and you answer NONE. Poker, betting, winning, losing, bluffing, buying, selling or losing clothes, dares, teasing, flirting, compliments, moods and playful threats never count, however heated. Only a serious personal event counts, one they would still remember in a year: ${BIG.join(', ')} (ROMANCE means they actually agree to start dating or sleeping together; CONFESSION means a real secret or true feelings admitted). Only then answer with one line "CHANGE | name | name | EVENT | one short sentence using both names, saying how they stand now", where EVENT is one of those words. Never mention the game or clothing in the sentence.`},
     {role:'user',content:`How they stood:\n${now.join('\n')}\n\nNew talk:\n${talk}`}];
 }
 function readBonds(answer){
   const me=nameOf('You'),all=[...g.players.slice(1).map(p=>p.name),me],out=[];
-  for(const m of String(answer).matchAll(/CHANGE\s*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|\s*([^\n]+)/g)){
-    const [x,y]=[m[1],m[2]].map(n=>all.find(a=>a.toLowerCase()===n.replace(/\*/g,'').trim().toLowerCase())),now=m[3].replace(/[*"]/g,'').trim().slice(0,160);
-    if(!x||!y||x===y||now.length<8||underage(now)||FAMILY.test(now)||!now.includes(x)||!now.includes(y))continue;
+  for(const m of String(answer).matchAll(/CHANGE\s*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|\s*([^\n]+)/g)){
+    const [x,y]=[m[1],m[2]].map(n=>all.find(a=>a.toLowerCase()===n.replace(/\*/g,'').trim().toLowerCase())),now=m[4].replace(/[*"]/g,'').trim().slice(0,160),event=m[3].replace(/[*_]/g,' ').trim().toUpperCase();
+    if(!x||!y||x===y||now.length<8||underage(now)||FAMILY.test(now)||!now.includes(x)||!now.includes(y)||!BIG.includes(event)||PASSING.test(now))continue;
     out.push([x===me?'You':x,y===me?'You':y,now]);
   }
-  return out.slice(0,2);
+  return out.slice(0,1);
 }
 function applyBond([x,y,now]){
   let r=bondOf(x,y);
