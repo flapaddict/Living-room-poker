@@ -217,8 +217,8 @@ function evaluate(cs){
 const CATS=['high card','a pair','two pair','three of a kind','a straight','a flush','a full house','four of a kind','a straight flush'];
 const handName=v=>CATS[Math.floor(v/371293)];
 
-function newGame(){
-  const names=castNames();
+function newGame(chosen){
+  const names=chosen||castNames();
   const skills=['beginner','intermediate','advanced'];
   const nerves=shuffle([0,1,2,3,4]); // one of each at every table, in secret
   const players=['You',...names].map((n,i)=>({name:n,stack:1000,skill:i?skills[rnd(3)]:null,risk:i?nerves[i-1]:null,cards:[],bet:0,total:0,folded:true,acted:false,aggr:0,last:''}));
@@ -885,9 +885,9 @@ function readPerson(a,no){
   if(gender!=='woman'&&gender!=='man')return skip('gender must be "woman" or "man"');
   if(!Number.isInteger(age)||age<21||age>39)return skip('age must be a number from 21 to 39');
   if(!looks)return skip('looks is empty');
-  const clothes=(Array.isArray(a.clothing)?a.clothing:[]).map(x=>[text(x?.item??x,40),x?.value]).filter(x=>x[0]).slice(0,8).map(([item,v])=>[item,['minor','standard','major'].includes(v)?v:worthOf(item)]);
+  const clothes=(Array.isArray(a.clothing)?a.clothing:[]).map(x=>[text(x?.item??x,60),x?.value]).filter(x=>x[0]).slice(0,8).map(([item,v])=>[item,['minor','standard','major'].includes(v)?v:worthOf(item)]);
   if(!clothes.length)return skip('the clothing list is empty');
-  let under=text(a.underwear,100)||(gender==='woman'?'a plain bra and matching shorts':'plain boxer shorts');
+  let under=text(a.underwear,140)||(gender==='woman'?'a plain bra and matching shorts':'plain boxer shorts');
   if(unfit(under))return skip('underwear has to be ordinary, covering underwear');
   if(gender==='woman'&&!/bra|slip|camisole|undershirt|tank|bodysuit|swimsuit|top/i.test(under))under+=' and a plain bra';
   const all=[looks,...clothes.map(c=>c[0])].join('. ');
@@ -920,11 +920,71 @@ async function loadCast(){
 }
 // Someone in a saved game who has since been removed from the file keeps their old description.
 function restorePeople(game){
-  for(const p of game.players.slice(1))if(!CAST.some(c=>c.name===p.name)&&game.defs?.[p.name]){const d=readPerson({...game.defs[p.name],clothing:game.defs[p.name].clothes?.map(([item,value])=>({item,value})),underwear:game.defs[p.name].under},0);if(d){CAST.push(d);NAMES.push(d.name)}}
+  for(const p of game.players.slice(1))if(game.defs?.[p.name]){const d=readPerson({...game.defs[p.name],clothing:game.defs[p.name].clothes?.map(([item,value])=>({item,value})),underwear:game.defs[p.name].under},0);if(d){const k=CAST.findIndex(c=>c.name===d.name);if(k<0){CAST.push({...d,made:true});NAMES.push(d.name)}else CAST[k]={...d,made:CAST[k].made}}}
   return game.players.slice(1).every(p=>CAST.some(c=>c.name===p.name));
+}
+// ---- characters built from pieces (the lists are in generator.json) ----
+let GEN=null;
+const wpick=o=>{const e=Object.entries(o).filter(([,w])=>w>0);let r=Math.random()*e.reduce((s,[,w])=>s+w,0);for(const [k,w] of e)if((r-=w)<0)return k;return e[0][0]};
+const pct=n=>Math.random()*100<n;
+function makePerson(gender,taken){
+  const women=gender==='woman',side=women?'women':'men',G=GEN[side],heritage=wpick(GEN.heritage),h=GEN.people[heritage];
+  const names=GEN.names[side][heritage].filter(n=>!taken.has(n)),name=pick(names.length?names:Object.values(GEN.names[side]).flat().filter(n=>!taken.has(n)));
+  const age=GEN.ages[0]+rnd(GEN.ages[1]-GEN.ages[0]+1),colors=GEN.colors[side].slice();
+  const piece=(t,plain)=>{
+    const style=wpick(GEN.styles);let fit=wpick(GEN.fits);
+    if(style==='bodycon'&&t.includes('{style}')&&(fit==='loose'||fit==='fitted'))fit='tight';
+    if(style==='pencil'&&t.includes('{style}')&&fit==='loose')fit='fitted';
+    const item=t.replace('{fit}',fit).replace('{length}',wpick(GEN.lengths)).replace('{style}',style);
+    return plain?item:`${pick(colors)} ${item}`;
+  };
+  const kind=wpick(G.outfits),clothes=[],add=(item,value)=>clothes.push({item,value});
+  if(kind==='tennis'){const c=pick(['white','white','navy','coral','black']);for(const t of pick(G.tennis))add(`${c} ${piece(t,true)}`,/dress|skirt|top/.test(t)?'major':'minor')}
+  else{
+    if(women){
+      if(kind==='cocktail dress')add(piece(pick(G.dresses)),'major');
+      else{add(piece(pick(G.tops)),'major');add(piece(pick(kind==='miniskirt'?G.miniskirts:G[kind==='skirt'?'skirts':kind])),'major')}
+    }else{add(piece(pick(G.shirts)),'major');add(piece(pick(G[kind])),'major')}
+    if(pct(G.layer_chance))add(piece(pick(G.layers)),'standard');
+    if(women&&/dress|skirt/.test(kind)){const l=wpick(G.legwear);if(l!=='none')add(piece(pick(G[l])),'minor')}
+    add(piece(pick(women&&/jeans|leggings|shorts/.test(kind)?G.casual_shoes:G.shoes)),'standard');
+    const [lo,hi]=G.accessory_count;
+    for(const a of shuffle(G.accessories.slice()).slice(0,lo+rnd(hi-lo+1)))if(clothes.length<8)add(piece(a),'minor');
+  }
+  const U=G.underwear,cloth=()=>`${pick(GEN.colors[side])} ${pick(U.materials)}`;
+  let under;
+  if(women){
+    const base=cloth();under=`${base} ${U.top} and ${base} ${pick(U.bottoms)}`;
+    if(/dress|skirt/.test(kind)&&pct(U.slip_chance))under+=`, ${cloth()} slip`;
+    else if(pct(U.camisole_chance))under+=`, ${cloth()} camisole`;
+  }else under=`${cloth()} ${pick(U.bottoms)}${pct(U.undershirt_chance)?' and a '+U.undershirt:''}`;
+  const bell=Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()),H=GEN.height_inches[side];
+  const inches=Math.round(H.average+h.height_shift+H.spread*Math.max(-2.2,Math.min(2.2,bell)));
+  const hair=pick(GEN.hair[`${heritage} ${side}`]||GEN.hair[side]),feature=pick(GEN.features[side]);
+  const looks=`${h.label}, ${Math.floor(inches/12)}'${inches%12}", ${wpick(GEN.build[side])} build, ${pick(h.skin)} skin, ${wpick(h.eyes)} eyes, ${hair} ${wpick(h.hair_color)} hair, ${feature}.`;
+  return readPerson({name,gender,age,looks,clothing:clothes,underwear:under},name);
+}
+// Three women and two men, none sharing a name with anyone already known on this phone.
+function buildNames(){
+  for(let k=CAST.length-1;k>=0;k--)if(CAST[k].made){NAMES.splice(NAMES.indexOf(CAST[k].name),1);CAST.splice(k,1)} // the last table has gone home
+  const taken=new Set([...NAMES,cfg.name||BLANK.name]),names=[],fixed=shuffle(CAST.slice());
+  try{
+    for(const gender of ['woman','woman','woman','man','man']){
+      let c=pct(GEN.fixed_character_chance||0)?fixed.find(x=>x.gender===gender&&!names.includes(x.name)):null;
+      for(let k=0;!c&&k<5;k++){const made=makePerson(gender,taken);if(made){c={...made,made:true};CAST.push(c);NAMES.push(c.name)}}
+      if(!c)return null;
+      taken.add(c.name);names.push(c.name);
+    }
+  }catch(e){console.error(e);castProblems.push('Something is missing or misspelled in generator.json, so the fixed characters are being used.');return null}
+  return shuffle(names);
+}
+async function loadGenerator(){
+  try{const r=await fetch('generator.json',{cache:'no-store'});if(!r.ok)return;GEN=await r.json()}
+  catch(e){castProblems.push(`generator.json has a typing mistake, so the fixed characters are being used. ${String(e.message).slice(0,140)}`)}
 }
 // Three women and two men, in any seats. If the file has too few of either, the others fill in.
 function castNames(){
+  const made=GEN&&buildNames();if(made)return made;
   const of=x=>shuffle(CAST.filter(c=>c.gender===x).map(c=>c.name));
   const picked=[...of('woman').slice(0,3),...of('man').slice(0,2)];
   return shuffle([...picked,...shuffle(NAMES.filter(n=>!picked.includes(n)))].slice(0,5));
@@ -939,10 +999,10 @@ function colorize(names){
 // Prices and yes-or-no are decided here, in code. Computer characters have no underwear in the list at all, so they can never sell it.
 const worn=(g,i)=>g.wear.filter(w=>w.of===i&&w.at===i&&!w.off);
 // Only pieces that show skin when they come off can be sold. Shoes, socks, jewellery, hats and the like stay on.
-const TRIMMING=/(bracelet|watch|ring|necklace|pendant|chain|anklet|choker|shoe|boot|sneaker|loafer|sandal|heel|slipper|pump|sock|stocking|warmer|headband|hat|cap|beanie|glasses|scarf|belt|glove|tie|clip|bow|sunglasses)(e?s)?$/i;
+const TRIMMING=/(bracelet|watch|ring|necklace|pendant|chain|anklet|choker|shoe|boot|sneaker|loafer|sandal|heel|slipper|pump|sock|stocking|warmer|headband|flat|wedge|oxford|fedora|suspender|earring|hat|cap|beanie|glasses|scarf|belt|glove|tie|clip|bow|sunglasses)(e?s)?$/i;
 const noun=w=>w.item.toLowerCase().replace(/\b(with|on|and)\b.*/,'').split(/[^a-z]+/).filter(Boolean).at(-1)||'';
 // How far out a top layer sits. A jacket over a shirt shows nothing, so only the innermost one is for sale.
-const layer=w=>/jacket|blazer|cardigan|coat|vest|bolero/i.test(noun(w))?3:/sweater|sweatshirt|hoodie|pullover|flannel/i.test(w.item)?2:/shirt|blouse|top|dress|polo|tank|tee|^t$|henley|camisole|tunic|jersey/i.test(noun(w))?1:0;
+const layer=w=>/jacket|blazer|cardigan|coat|vest|bolero/i.test(noun(w))?3:/sweater|sweatshirt|hoodie|pullover|flannel/i.test(w.item)?2:/shirt|blouse|top|dress|polo|tank|tee|^t$|henley|camisole|tunic|jersey|turtleneck/i.test(noun(w))?1:0;
 function sellable(g,i){
   const all=worn(g,i),inner=Math.min(...all.filter(w=>!w.last).map(layer).filter(Boolean));
   const outer=all.filter(w=>!w.last&&!TRIMMING.test(noun(w))&&(!layer(w)||layer(w)===inner));
@@ -1876,14 +1936,14 @@ function readSave(text){
     chatty:int(c?.chatty,0,2)?c.chatty:undefined,tolerance:int(c?.tolerance,0,2)?c.tolerance:undefined,someone:NAMES.includes(c?.someone)?c.someone:undefined,facts:facts(c?.facts),hints:int(c?.hints,0,99)?c.hints:0,...(c?.told?{told:true}:{})}));
   const names=chars.map(c=>c.name);
   const gone=names.filter(n=>typeof n==='string'&&!NAMES.includes(n));
-  if(gone.length&&d.game?.defs)restorePeople({players:[null,...chars],defs:d.game.defs});
+  if(d.game?.defs)restorePeople({players:[null,...chars],defs:d.game.defs});
   if(chars.length!==5||new Set(names).size!==5)bad();
   if(!names.every(n=>NAMES.includes(n)))bad('This file has characters who are no longer in characters.json.');
   chars.forEach(c=>{if(!names.includes(c.someone)||c.someone===c.name)c.someone=undefined});
   const P=d.player||{},player={name:str(P.name,30).trim()||BLANK.name,about:underage(str(P.about,500))?BLANK.about:str(P.about,500),facts:facts(P.facts),
     clothes:typeof P.clothes==='string'?str(P.clothes,300):BLANK.clothes,under:typeof P.under==='string'?str(P.under,40):BLANK.under,
     ties:Object.fromEntries(NAMES.map(n=>[n,str(P.ties?.[n],80)]).filter(x=>x[1]))};
-  return {saved:new Date(d.saved),chars,player,bonds:cleanBonds(d.game?.bonds,names),game:readGame(d.game,chars,player,int,str)};
+  return {saved:new Date(d.saved),chars,player,defs:d.game?.defs,bonds:cleanBonds(d.game?.bonds,names),game:readGame(d.game,chars,player,int,str)};
 }
 // The table itself. Returns null if it can't be continued; the characters can still be used.
 function readGame(G,chars,player,int,str){
@@ -1910,9 +1970,9 @@ function readGame(G,chars,player,int,str){
     if(Array.isArray(G.wear)&&G.wear.length){
       need(G.wear.length<=60);
       g.wear=G.wear.map(w=>{
-        need(int(w.of,0,5)&&int(w.at,0,5)&&int(w.value,0,M)&&(w.of===w.at?!w.value&&!w.pot:w.value>0)&&str(w.item,40)&&!(w.last&&w.of));
+        need(int(w.of,0,5)&&int(w.at,0,5)&&int(w.value,0,M)&&(w.of===w.at?!w.value&&!w.pot:w.value>0)&&str(w.item,60)&&!(w.last&&w.of));
         const c=w.of&&CAST.find(c=>c.name===players[w.of].name).clothes.find(x=>x[0]===w.item);need(!w.of||c); // only listed clothing for computer characters
-        return {of:w.of,at:w.at,item:str(w.item,40),worth:c?c[1]:worthOf(w.item),last:!!w.last,value:w.value,pot:!!w.pot,...(int(w.wait,0,M)?{wait:w.wait}:{}),...(w.off&&w.of===w.at?{off:true}:{})};
+        return {of:w.of,at:w.at,item:str(w.item,60),worth:c?c[1]:worthOf(w.item),last:!!w.last,value:w.value,pot:!!w.pot,...(int(w.wait,0,M)?{wait:w.wait}:{}),...(w.off&&w.of===w.at?{off:true}:{})};
       });
       need(new Set(g.wear.map(w=>w.of+w.item)).size===g.wear.length||g.wear.filter(w=>w.of).length===new Set(g.wear.filter(w=>w.of).map(w=>w.of+w.item)).size);
       need(players.every((p,i)=>cashOf(g,i)>=0)&&(g.street!=='idle'||!g.wear.some(w=>w.pot)));
@@ -1927,7 +1987,7 @@ function readGame(G,chars,player,int,str){
 // Fresh chips. With a list of characters, those five come back with their traits and history.
 function fresh(chars,facts,unread,kept,bonds){
   toEnd=true;resetTalk();clearTimeout(timer);
-  const next=newGame();
+  const next=newGame(chars?.map(c=>c.name));
   if(chars)chars.forEach((c,k)=>Object.assign(next.players[k+1],structuredClone(c)));
   g=next;if(bonds?.length)g.bonds=cleanBonds(bonds,g.players.slice(1).map(p=>p.name));dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
   say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();paintPeople();
@@ -1945,7 +2005,7 @@ async function openGames(){
     clearTimeout(t);b.disabled=false;b.textContent='Save to a file';
   }
 }
-function closeGames(){if($('games').hidden)return;$('games').hidden=true;$('app').inert=false}
+function closeGames(){if($('games').hidden)return;if(g.defs)restorePeople(g);$('games').hidden=true;$('app').inert=false}
 $('gsave').onclick=()=>{
   const a=el('a'),d=new Date(),two=n=>String(n).padStart(2,'0');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(saveFile())],{type:'application/json'}));
@@ -1966,8 +2026,8 @@ $('gfile').onchange=async e=>{
   }catch(err){gamesNote(err.message)}
 };
 function usePlayer(p){cfg={...cfg,name:p.name,about:p.about,ties:p.ties,clothes:p.clothes,under:p.under};saveCfg()}
-$('gcontinue').onclick=()=>{usePlayer(opened.player);resetTalk();clearTimeout(timer);g=opened.game;deal(g);toEnd=true;closeGames();step();paintPeople()};
-$('greuse').onclick=()=>{usePlayer(opened.player);closeGames();fresh(opened.chars,opened.player.facts,opened.game?.unread,souvenirs(opened.game),opened.bonds)};
+$('gcontinue').onclick=()=>{usePlayer(opened.player);resetTalk();clearTimeout(timer);restorePeople({players:[null,...opened.chars],defs:opened.defs});g=opened.game;deal(g);toEnd=true;closeGames();step();paintPeople()};
+$('greuse').onclick=()=>{usePlayer(opened.player);closeGames();restorePeople({players:[null,...opened.chars],defs:opened.defs});fresh(opened.chars,opened.player.facts,opened.game?.unread,souvenirs(opened.game),opened.bonds)};
 // Starting over throws the current table away, so these ask for a second tap.
 function twice(id,run){
   const b=$(id),label=b.textContent;let t;
@@ -2024,19 +2084,19 @@ async function paint(prompt,refs,shape){
 // -- what goes in the picture
 // Every garment gets one fixed colour, so it looks the same from picture to picture. Underwear is always drawn plain and covering.
 const HUES=['navy blue','forest green','burgundy','charcoal gray','cream','teal','mustard yellow','rust orange','sky blue','black','white','plum purple'];
-const HAS_HUE=/\b(black|white|red|blue|green|gr[ae]y|navy|burgundy|cream|ivory|teal|mustard|rust|amber|silver|gold\w*|brown|tan|khaki|pink|purple|yellow|orange|olive|denim|plaid|striped|faded|suede|leather|corduroy)\b/i;
+const HAS_HUE=/\b(black|white|red|blue|green|gr[ae]y|navy|burgundy|cream|ivory|teal|mustard|rust|amber|silver|gold\w*|emerald|sapphire|champagne|lavender|coral|charcoal|brown|tan|khaki|pink|purple|yellow|orange|olive|denim|plaid|striped|faded|suede|leather|corduroy)\b/i;
 const JEWELRY=/necklace|bracelet|anklet|watch|earring|pendant|ring\b|glasses/i;
 const UNSEEN=/garter/i;
 const garment=(c,item)=>HAS_HUE.test(item)||JEWELRY.test(item)?item:`${HUES[parseInt(hash(c.name+item),36)%HUES.length]} ${item}`;
 const picLooks=c=>c.looks.replace(/,?\s*\b(very )?(large|big|medium|small|full)\s+(breasts|bust|chest)\b/gi,'');
-const picUnder=c=>'plain opaque '+c.under.replace(/\b(lace|lacy|push[- ]?up|strapless|satin|mesh)\s*/gi,'').replace(/\b(thong|g-?string)(\s+panties)?\b|\bpanties\b/gi,'full-coverage briefs');
-const SHOES=/shoe|sneaker|boot|loafer|sandal|heel|slipper/i;
+const picUnder=c=>'plain opaque '+c.under.replace(/\b(lace|lacy|push[- ]?up|strapless|satin|silk|mesh)\s*/gi,'').replace(/\b(thong|g-?string)(\s+panties)?\b|\bpanties\b/gi,'full-coverage briefs');
+const SHOES=/shoe|sneaker|boot|loafer|sandal|heel|slipper|flats/i;
 const stripped=i=>{const c=CAST.find(x=>x.name===g.players[i].name),on=worn(g,i).map(w=>w.item);return c.clothes.some(x=>!on.includes(x[0]))};
 function dressed(i){
   const p=g.players[i],c=CAST.find(x=>x.name===p.name),on=worn(g,i).map(w=>w.item).filter(x=>!UNSEEN.test(x));
   const feet=on.some(x=>SHOES.test(x))?'':on.some(x=>/sock|stocking|tights/i.test(x))?', no shoes':', bare feet';
   const top=on.some(x=>/shirt|blouse|sweater|henley|dress|hoodie|tee\b|top\b|tank|polo|jersey|gown|tunic|turtleneck/i.test(x));
-  const bottom=on.some(x=>/jeans|trousers|skirt|dress|pants|shorts|leggings|chinos|slacks|gown|overalls/i.test(x));
+  const bottom=on.some(x=>/jeans|trousers|skirt|dress|pants|shorts|leggings|chinos|slacks|gown|overalls|kilt/i.test(x));
   const list=on.map(x=>garment(c,x)).join(', ');
   if(!top&&!bottom)return `${picUnder(c)}${list?', plus '+list:''}${feet}`;
   return `${list}${top&&bottom?'':`, and ${picUnder(c)} where nothing is worn over it`}${feet}`;
@@ -2133,6 +2193,8 @@ async function paintPeople(){
   if(!cfg.key)return;
   const results=await Promise.allSettled(g.players.slice(1).map(p=>portrait(p.name).then(url=>{if(shown===p.name&&!$('card').hidden)showPortrait(p.name);return url})));
   const failed=results.find(r=>r.status==='rejected');
+  const full=(await keys()).filter(k=>String(k).startsWith('full:'));
+  if(full.length>60){const mine=new Set(g.players.slice(1).map(p=>portraitKey(CAST.find(c=>c.name===p.name))));for(const k of full.filter(k=>!mine.has(k)).slice(0,full.length-40))await drop(k)}
   if(failed){say(g,`Couldn't paint the arrivals. ${failed.reason instanceof ChatError?failed.reason.message:''}`,'note');save();renderLog()}
 }
 async function showPortrait(name){
@@ -2198,7 +2260,7 @@ $('refaces').onclick=async()=>{for(const k of await keys())if(/^(full|face|room|
 // ---- start ----
 const known=loadCfg();
 (async()=>{
-  await loadCast();
+  await loadCast();await loadGenerator();
   g=load();
   if(g&&!restorePeople(g))g=null;
   if(g){const nerves=shuffle([0,1,2,3,4]);g.players.forEach((q,i)=>{if(i&&q.risk==null)q.risk=nerves[i-1]});deal(g);step()}else fresh();

@@ -1,0 +1,130 @@
+{
+ "notes": "Random characters are built from these lists. Add or remove words between the quotes, and keep a comma between entries (none after the last). Numbers are odds: bigger means more often, and they need not add to 100. In clothing lines {fit}, {length} and {style} are filled in at random and a colour is put in front. Keep each piece under 50 characters, and keep the garment's name last (before any 'with ...'), because the game reads it to decide what can be sold.",
+ "fixed_character_chance": 0,
+ "ages": [21, 38],
+ "colors": {
+  "women": ["black", "red", "white", "emerald", "sapphire", "burgundy", "navy", "champagne", "silver", "gold", "purple", "lavender", "coral", "pink", "teal", "cream"],
+  "men": ["black", "white", "navy", "charcoal", "gray", "burgundy", "olive", "tan", "brown", "blue", "cream", "teal"]
+ },
+ "fits": {"skin-tight": 15, "tight": 25, "form-fitting": 25, "fitted": 25, "loose": 10},
+ "lengths": {"mini": 30, "mid-thigh": 25, "above-the-knee": 20, "midi": 12, "calf-length": 6, "long": 7},
+ "styles": {"bodycon": 30, "skater": 25, "pleated": 22, "pencil": 23},
+ "women": {
+  "outfits": {"cocktail dress": 32, "miniskirt": 22, "skirt": 12, "jeans": 14, "leggings": 9, "shorts": 8, "tennis": 3},
+  "dresses": ["{fit} {length} {style} cocktail dress", "{fit} {length} {style} dress", "{fit} {length} halter cocktail dress", "{fit} {length} sequined cocktail dress", "{fit} {length} wrap dress"],
+  "miniskirts": ["{fit} mini {style} skirt", "{fit} leather mini skirt", "{fit} sequined mini skirt"],
+  "skirts": ["{fit} {length} {style} skirt", "{fit} {length} satin skirt", "{fit} {length} denim skirt"],
+  "jeans": ["skin-tight jeans", "tight jeans", "fitted jeans"],
+  "leggings": ["skin-tight leggings", "skin-tight faux-leather leggings"],
+  "shorts": ["tight denim shorts", "fitted high-waisted shorts", "tight leather shorts"],
+  "tops": ["{fit} blouse", "{fit} silk blouse", "{fit} halter top", "{fit} crop top", "{fit} tank top", "{fit} off-shoulder top", "{fit} wrap top", "{fit} turtleneck top"],
+  "tennis": [
+   ["{fit} mid-thigh tennis dress", "ankle socks", "tennis shoes", "headband"],
+   ["{fit} tennis top", "mini pleated tennis skirt", "ankle socks", "tennis shoes", "headband"]
+  ],
+  "layer_chance": 35,
+  "layers": ["leather jacket", "denim jacket", "velvet jacket", "suede jacket", "satin jacket", "linen jacket", "bolero jacket", "cardigan", "knit sweater", "cashmere sweater"],
+  "legwear": {"stockings": 30, "tights": 25, "none": 45},
+  "stockings": ["sheen stockings", "seamed stockings", "thigh-high stockings", "fishnet stockings"],
+  "tights": ["opaque tights", "patterned tights"],
+  "shoes": ["high-heels", "stiletto heels", "strappy heels", "heeled ankle boots", "knee-high boots", "ballet flats", "wedge sandals"],
+  "casual_shoes": ["sneakers", "ankle boots", "high-heels", "strappy sandals", "ballet flats"],
+  "accessory_count": [0, 2],
+  "accessories": ["necklace", "bracelet", "hoop earrings", "choker", "silk scarf", "anklet", "wrist watch", "headband", "belt"],
+  "underwear": {
+   "bottoms": ["panties", "thong panties"],
+   "top": "bra",
+   "materials": ["cotton", "lace", "satin", "silk"],
+   "camisole_chance": 15,
+   "slip_chance": 25
+  }
+ },
+ "men": {
+  "outfits": {"trousers": 45, "jeans": 30, "shorts": 17, "kilt": 8},
+  "shirts": ["dress shirt", "fitted dress shirt", "linen shirt", "silk shirt", "oxford shirt", "polo shirt", "fitted t-shirt", "henley", "flannel shirt", "short-sleeved button-up shirt", "hawaiian shirt", "turtleneck"],
+  "trousers": ["dress trousers", "slim chinos", "linen trousers", "leather trousers", "khaki trousers"],
+  "jeans": ["slim jeans", "tight jeans", "faded jeans", "relaxed jeans"],
+  "shorts": ["tailored shorts", "cargo shorts", "linen shorts", "athletic shorts"],
+  "kilt": ["tartan kilt", "leather kilt", "utility kilt"],
+  "layer_chance": 45,
+  "layers": ["blazer", "leather jacket", "denim jacket", "velvet jacket", "bomber jacket", "waistcoat", "suede vest", "knit sweater", "cardigan"],
+  "shoes": ["loafers", "dress shoes", "leather boots", "sneakers", "boat shoes", "sandals"],
+  "accessory_count": [0, 2],
+  "accessories": ["wrist watch", "tie", "leather bracelet", "chain necklace", "belt", "fedora hat", "suspenders"],
+  "underwear": {
+   "bottoms": ["boxers", "boxer briefs"],
+   "materials": ["cotton", "silk"],
+   "undershirt_chance": 40,
+   "undershirt": "white cotton undershirt"
+  }
+ },
+ "heritage": {"white": 40, "black": 15, "asian": 15, "indian": 15, "hispanic": 15},
+ "people": {
+  "white": {
+   "label": "white",
+   "skin": ["fair", "pale, freckled", "lightly tanned", "rosy", "tanned"],
+   "hair_color": {"blonde": 30, "red": 18, "brown": 37, "black": 15},
+   "eyes": {"blue": 35, "brown": 35, "green": 15, "hazel": 15},
+   "height_shift": 0
+  },
+  "black": {
+   "label": "African American",
+   "skin": ["deep brown", "dark brown", "warm brown", "light brown"],
+   "hair_color": {"black": 78, "dark brown": 15, "blonde-dyed": 4, "auburn": 3},
+   "eyes": {"brown": 92, "hazel": 8},
+   "height_shift": 0
+  },
+  "asian": {
+   "label": "Asian American",
+   "skin": ["light", "warm beige", "golden", "tan"],
+   "hair_color": {"black": 75, "dark brown": 15, "blonde-dyed": 6, "red-dyed": 4},
+   "eyes": {"dark brown": 90, "brown": 10},
+   "height_shift": -2
+  },
+  "indian": {
+   "label": "Indian American",
+   "skin": ["warm brown", "medium brown", "golden brown", "deep brown"],
+   "hair_color": {"black": 82, "dark brown": 12, "auburn highlighted": 6},
+   "eyes": {"dark brown": 85, "hazel": 12, "green": 3},
+   "height_shift": -1.5
+  },
+  "hispanic": {
+   "label": "Hispanic",
+   "skin": ["olive", "light tan", "warm brown", "fair"],
+   "hair_color": {"black": 45, "dark brown": 40, "blonde-dyed": 10, "auburn": 5},
+   "eyes": {"brown": 80, "hazel": 15, "green": 5},
+   "height_shift": -2
+  }
+ },
+ "height_inches": {"women": {"average": 64.3, "spread": 2.6}, "men": {"average": 69.4, "spread": 2.9}},
+ "build": {
+  "women": {"slim": 17, "athletic": 11, "average": 27, "curvy": 25, "plus-size": 20},
+  "men": {"slim": 17, "athletic": 14, "average": 28, "stocky": 23, "heavyset": 18}
+ },
+ "hair": {
+  "women": ["long straight", "long wavy", "long curly", "shoulder-length layered", "shoulder-length wavy", "chin-length bob", "short pixie-cut", "long, braided", "high ponytail of"],
+  "men": ["short cropped", "buzz-cut", "side-parted", "short wavy", "tousled medium-length", "shoulder-length", "slicked-back", "short curly"],
+  "black women": ["long box-braided", "natural curly", "shoulder-length twisted", "sleek straightened", "short natural"],
+  "black men": ["short faded", "buzz-cut", "short twisted", "shoulder-length dreadlocked", "shaved-head stubble of"]
+ },
+ "features": {
+  "women": ["a bright wide smile", "dimples", "long lashes", "a beauty mark on one cheek", "glasses", "high cheekbones", "expressive eyebrows", "full lips"],
+  "men": ["a neat short beard", "permanent stubble", "glasses", "a strong jaw", "an easy grin", "thick eyebrows", "a clean shave", "a mustache"]
+ },
+ "names": {
+  "women": {
+   "white": ["Ashley", "Brooke", "Claire", "Danielle", "Erin", "Gwen", "Heather", "Holly", "Jenna", "Kelsey", "Lauren", "Megan", "Nicole", "Paige", "Quinn", "Shannon", "Tessa", "Whitney", "Vanessa", "Kendra", "Lindsey", "Molly", "Sabrina", "Audrey"],
+   "black": ["Aaliyah", "Imani", "Jasmine", "Kiara", "Monique", "Nia", "Simone", "Tiana", "Keisha", "Ebony", "Alexis", "Brianna", "Zaria", "Dominique", "Raven", "Ayana"],
+   "asian": ["Mei", "Yuki", "Hana", "Jia", "Linh", "Sora", "Minji", "Kimiko", "Lian", "Thuy", "Naomi", "Jisoo", "Akiko", "Vivian", "Grace", "Ami"],
+   "indian": ["Anjali", "Divya", "Kavya", "Meera", "Neha", "Pooja", "Riya", "Sanjana", "Tara", "Isha", "Nisha", "Aisha", "Leela", "Shreya", "Anika", "Deepa"],
+   "hispanic": ["Camila", "Daniela", "Elena", "Gabriela", "Isabel", "Lucia", "Mariana", "Natalia", "Paola", "Sofia", "Valeria", "Ximena", "Carmen", "Adriana", "Rosa", "Yesenia"]
+  },
+  "men": {
+   "white": ["Adam", "Blake", "Cody", "Derek", "Ethan", "Garrett", "Hunter", "Jake", "Kyle", "Logan", "Mason", "Nolan", "Owen", "Spencer", "Trevor", "Wyatt", "Connor", "Brett", "Shane", "Grant"],
+   "black": ["Andre", "Darius", "Jalen", "Malik", "Marcus", "Terrence", "Isaiah", "Xavier", "DeShawn", "Jamal", "Elijah", "Tyrone", "Quentin", "Kofi"],
+   "asian": ["Kenji", "Jin", "Minh", "Hiro", "Daniel", "Kai", "Jun", "Tuan", "Wei", "Sho", "Andrew", "Kenny", "Ren", "Haruto"],
+   "indian": ["Arjun", "Rohan", "Vikram", "Anand", "Karan", "Nikhil", "Ravi", "Sanjay", "Amit", "Dev", "Rahul", "Varun", "Kiran", "Ishaan"],
+   "hispanic": ["Alejandro", "Carlos", "Diego", "Javier", "Luis", "Mateo", "Rafael", "Santiago", "Andres", "Emilio", "Hector", "Marco", "Julian", "Cruz"]
+  }
+ }
+}

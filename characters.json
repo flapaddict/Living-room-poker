@@ -1,5 +1,5 @@
 {
-  "notes": "How to edit: every character is a fictional adult aged 21-39 with a one-word capitalized name. gender is 'woman' or 'man'. Clothing value is minor, standard or major. underwear is ordinary, covering underwear. Optional per character: nicknames (a list), tie (who they are to you; replaces the random relationship, and family ties are not allowed). Each backstory needs a unique id, story and secret; story is public, secret is private. Placeholders: {someone} (the same other person throughout one backstory), {a man}, {a woman}, {player}, and {name} inside other_learns. Optional per backstory: genders, voice, other_learns (told only to {someone}), has_job (true if the story gives them a job), target_needs_free_job, state (a condition that wears off, e.g. 'high'). Separate entries with commas; none after the last one. default_player is not read: set your own character in Settings.",
+  "notes": "How to edit: players are now built at random from generator.json, and the backstories here are dealt to them. The appearances below are only used if fixed_character_chance in that file is above 0. Every character is a fictional adult aged 21-39 with a one-word capitalized name. gender is 'woman' or 'man'. Clothing value is minor, standard or major. underwear is ordinary, covering underwear. Optional per character: nicknames (a list), tie (who they are to you; replaces the random relationship, and family ties are not allowed). Each backstory needs a unique id, story and secret; story is public, secret is private. Placeholders: {someone} (the same other person throughout one backstory), {a man}, {a woman}, {player}, and {name} inside other_learns. Optional per backstory: genders, voice, other_learns (told only to {someone}), has_job (true if the story gives them a job), target_needs_free_job, state (a condition that wears off, e.g. 'high'). Separate entries with commas; none after the last one. default_player is not read: set your own character in Settings.",
   "appearances": [
     {
       "id": "a1",
@@ -489,6 +489,219 @@
       "secret": "As a result of a dare from previously in the evening, is wearing a remote-controlled vibrator controlled by {someone}.",
       "voice": "Aroused and desperate",
       "other_learns": "Is afraid her secret will be revealed if she loses too much clothing, or that she will orgasm in front of everyone."
+    },
+    {
+      "id": "b16",
+      "story": "Sells luxury real estate and dresses the part.",
+      "secret": "Has not closed a sale in five months and needs tonight's money for rent.",
+      "voice": "Breezy and glossy, gets sharp when stakes rise.",
+      "has_job": true
+    },
+    {
+      "id": "b17",
+      "story": "Just got a big bonus and keeps mentioning it.",
+      "secret": "The bonus was a severance check. Was let go last week and has told nobody.",
+      "voice": "Loud, generous, laughs a little too hard.",
+      "has_job": true
+    },
+    {
+      "id": "b18",
+      "story": "Manages the department where {someone} works.",
+      "secret": "Has to choose who gets laid off next month, and {someone} is on the list.",
+      "voice": "Friendly in a careful, managerial way.",
+      "other_learns": "{name} is your manager at work, and there are layoff rumours.",
+      "has_job": true,
+      "target_needs_free_job": true
+    },
+    {
+      "id": "b19",
+      "story": "A bartender on a rare night off who notices everything.",
+      "secret": "Makes extra money as a burlesque performer and would hate coworkers to find out, or so they say.",
+      "voice": "Teasing, theatrical, loves a slow reveal.",
+      "has_job": true
+    },
+    {
+      "id": "b20",
+      "story": "Borrowed money from {someone} and insists it is under control.",
+      "secret": "Cannot pay it back and is considering offering something other than cash.",
+      "voice": "Charming and evasive about money.",
+      "other_learns": "{name} owes you $500 and keeps putting it off."
+    },
+    {
+      "id": "b21",
+      "story": "Runs a small startup and talks about runway.",
+      "secret": "Is trying to get {someone} to invest tonight and will flatter them shamelessly to do it.",
+      "voice": "Pitching, eager, personal.",
+      "other_learns": "{name} has been unusually attentive to you lately.",
+      "has_job": true
+    },
+    {
+      "id": "b22",
+      "story": "A yoga instructor who says money does not matter.",
+      "secret": "Has a gambling streak and has promised themselves to quit after tonight.",
+      "voice": "Serene until the cards turn.",
+      "has_job": true
+    },
+    {
+      "id": "b23",
+      "story": "Recently got a promotion over {someone}.",
+      "secret": "Got it partly by flirting with the boss, and suspects {someone} knows.",
+      "voice": "Modest out loud, defensive underneath.",
+      "other_learns": "{name} got the promotion you wanted, and you have a theory about how.",
+      "has_job": true,
+      "target_needs_free_job": true
+    },
+    {
+      "id": "b24",
+      "story": "Came alone and says the dating apps are exhausting.",
+      "secret": "Matched with {someone} under a fake name and they have been sexting for weeks.",
+      "voice": "Sly, drops little phrases from the messages.",
+      "other_learns": "You have been exchanging very flirtatious messages with a stranger online and have no idea who it is."
+    },
+    {
+      "id": "b25",
+      "story": "Talks happily about their long-distance partner.",
+      "secret": "The relationship is open, and they have permission to have fun tonight.",
+      "voice": "Relaxed, candid, openly flirtatious."
+    },
+    {
+      "id": "b26",
+      "story": "Is newly single and determined to have a wild year.",
+      "secret": "Keeps a list of dares to complete, and tonight's involves {someone}.",
+      "voice": "Bright, reckless, keeps raising the stakes."
+    },
+    {
+      "id": "b27",
+      "story": "Says they and {someone} are just friends.",
+      "secret": "Kissed {someone} last month and cannot stop replaying it.",
+      "voice": "Light and joking, goes quiet at odd moments.",
+      "other_learns": "You and {name} kissed last month and neither of you has mentioned it."
+    },
+    {
+      "id": "b28",
+      "story": "Is the group's unofficial matchmaker.",
+      "secret": "Is trying to set {someone} up with someone here, while secretly wanting {someone} for themselves.",
+      "voice": "Nosy, encouraging, a little jealous."
+    },
+    {
+      "id": "b29",
+      "story": "Seems very settled and sensible.",
+      "secret": "Had a three-way last summer and thinks about it far more than they admit.",
+      "voice": "Prim at first, then surprisingly frank."
+    },
+    {
+      "id": "b30",
+      "story": "Keeps checking their phone.",
+      "secret": "Is juggling two dates who do not know about each other, and {someone} is friends with one of them.",
+      "voice": "Smooth, quick with excuses.",
+      "other_learns": "You suspect {name} is stringing along a friend of yours."
+    },
+    {
+      "id": "b31",
+      "story": "Says they only came for the cards.",
+      "secret": "Loves losing clothes in front of people and may be throwing hands on purpose.",
+      "voice": "Deadpan complaints that sound a bit too pleased."
+    },
+    {
+      "id": "b32",
+      "story": "Likes to set the terms of every bet.",
+      "secret": "Gets a real thrill from being the one in charge and wants {someone} to obey a forfeit.",
+      "voice": "Calm, commanding, amused."
+    },
+    {
+      "id": "b33",
+      "story": "Is polite to a fault.",
+      "secret": "Longs to be told what to do, and hopes {someone} will notice.",
+      "voice": "Soft, deferential, lots of yes and sorry.",
+      "other_learns": "{name} keeps doing what you say before you finish saying it."
+    },
+    {
+      "id": "b34",
+      "story": "Brought a camera and calls themselves an amateur photographer.",
+      "secret": "Has a long-running fantasy about photographing {someone}, with permission, as a winner's prize.",
+      "voice": "Observant, complimentary, suggests poses.",
+      "has_job": true
+    },
+    {
+      "id": "b35",
+      "story": "Writes greeting card verses for a living, or so they say.",
+      "secret": "Actually writes steamy romance novels under a pen name, and is basing a character on {someone}.",
+      "voice": "Wry, asks strangely detailed questions.",
+      "has_job": true
+    },
+    {
+      "id": "b36",
+      "story": "Has a competitive streak a mile wide.",
+      "secret": "Made a private side bet with {someone}: the loser of the night serves the winner a weekend of favours.",
+      "voice": "Trash talk with a wink.",
+      "other_learns": "You made a private side bet with {name}: whoever does worse tonight owes the other a weekend of favours."
+    },
+    {
+      "id": "b37",
+      "story": "Says they work in supply chain logistics for a defence contractor.",
+      "secret": "Is a double agent who is here to get the guidance system plans out of {someone}, using charm if needed.",
+      "voice": "Warm, precise, steers talk toward work.",
+      "other_learns": "You secretly carry drone guidance plans for one agency and report to another, and you suspect {name} is after them.",
+      "has_job": true
+    },
+    {
+      "id": "b38",
+      "story": "A patent attorney with very good manners.",
+      "secret": "Sells secrets to a rival chip maker and needs the fabrication process {someone} knows.",
+      "voice": "Smooth, lawyerly, never quite answers.",
+      "other_learns": "You know a secret chip fabrication process, you are quietly selling it to a foreign buyer, and {name} asks too many questions.",
+      "has_job": true
+    },
+    {
+      "id": "b39",
+      "story": "Claims to be a travel blogger.",
+      "secret": "Is an intelligence officer assigned to seduce {someone} and copy the encryption key they carry.",
+      "voice": "Playful and glamorous, with very specific questions.",
+      "other_learns": "You carry a satellite encryption key, you are working for two governments, and you find {name} dangerously attractive.",
+      "has_job": true
+    },
+    {
+      "id": "b40",
+      "story": "Teaches cooking classes and tells tall tales.",
+      "secret": "Is a retired agent who has recognised {someone} from an old operation and wants to trade silence for the battery research they stole.",
+      "voice": "Cosy voice, pointed anecdotes.",
+      "other_learns": "Someone at this table may know you once stole battery research, and you came to find out who.",
+      "has_job": true
+    },
+    {
+      "id": "b41",
+      "story": "A software tester who says the job is very dull.",
+      "secret": "Has a flash drive of stolen drone code hidden in their clothing, and {someone} must not win the piece it is in.",
+      "voice": "Nervous jokes, protective of their outfit.",
+      "other_learns": "You were told that {name} carries a stolen flash drive somewhere in their clothes, and your handler wants it.",
+      "has_job": true
+    },
+    {
+      "id": "b42",
+      "story": "Sells medical equipment and travels constantly.",
+      "secret": "Works for a competitor and is trying to get {someone} to brag about their company's new implant design.",
+      "voice": "Flattering, keeps topping up drinks.",
+      "other_learns": "You are under strict secrecy about a new implant design, and you love to impress people.",
+      "has_job": true
+    },
+    {
+      "id": "b43",
+      "story": "Is house-sitting for a rich friend and acts like the place is theirs.",
+      "secret": "Has been trying on the owner's clothes and is wearing some of them tonight.",
+      "voice": "Grand and airy, vague about details."
+    },
+    {
+      "id": "b44",
+      "story": "Lost a bet at work and is obviously in a good mood anyway.",
+      "secret": "Has to report to coworkers how many clothes they lost tonight, and the number needs to be high.",
+      "voice": "Cheerful, keeps a running count.",
+      "has_job": true
+    },
+    {
+      "id": "b45",
+      "story": "Says they have never played strip poker.",
+      "secret": "Practised for a month and intends to take everything {someone} has.",
+      "voice": "Wide-eyed act that slips when they win."
     }
   ],
   "default_player": {
