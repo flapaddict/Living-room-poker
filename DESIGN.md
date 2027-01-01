@@ -175,3 +175,6 @@ Each character's set has a colour, material and cut, sometimes a print or trim. 
 - Broke? Sell something first, to the highest bid. Nothing left? Accept the round and one of your pieces comes back to sell.
 - Dares come from `dares.json`, plus game dares (sell, take off, sell back) that the game carries out.
 - Pictures of a dare include you, unless that would show nudity; then it's through your eyes.
+
+## The first time the chips run out
+Before any price is named, the table talks over the idea of selling clothes, one line per Continue, and you can join in. Then "Hear the offer" starts the bargaining. (Forced sales in a truth-or-dare round skip this.)

@@ -751,6 +751,13 @@ let itemsOpen=false;
 function controls(){
   const c=$('controls');c.replaceChildren();
   if(g.dare&&g.street==='idle'){dareControls(c);return}
+  if(g.debate){
+    const d=g.debate,more=d.beats.length;
+    c.append(el('p','offer',`${d.s?g.players[d.s].name+' is':'You are'} out of chips, and the table is talking about what happens now. Join in from the chat.`),
+      row('deal',btn(more?'Continue':'Hear the offer',()=>{toEnd=true;if(g.debate.beats.length){nextBeat();save();controls()}else{endDebate();step()}},'primary'),
+        ...(d.s?[]:[btn('No, I will sit out',()=>{g.debate=null;g.players[0].quit=true;say(g,'You sit out for now and keep your place on the couch.','sale');toEnd=true;step()})])));
+    return;
+  }
   if(g.offer?.t==='scene'){
     const o=g.offer,more=o.beats?.length;
     c.append(el('p','offer',`${g.players[o.b].name} is bargaining for ${g.players[o.s].name}'s ${o.item}.`),row('deal one',btn(more?'Continue':'Seal the deal',()=>{if(g.offer.beats?.length){toEnd=true;nextBeat();save();controls()}else sealScene()},'primary')));return;
@@ -866,7 +873,7 @@ function missionText(g){
 function checkMission(){
   const m=g.mission;if(!m||m.done)return;
   if(g.wear.some(w=>w.of===m.t&&w.item===m.item&&w.at===0))m.done='won';
-  else if(g.street==='idle'&&!g.offer&&!g.dare&&!g.dares?.length&&cashOf(g,0)===0&&!sellable(g,0).length)m.done='lost';
+  else if(g.street==='idle'&&!g.offer&&!g.debate&&!g.dare&&!g.dares?.length&&cashOf(g,0)===0&&!sellable(g,0).length)m.done='lost';
   else return;
   m.show=true;save();
 }
@@ -1222,12 +1229,41 @@ const beaten=()=>g.log.slice(g.log.findLastIndex(l=>l[1]==='head')).filter(l=>l[
 const soldBefore=(g,i)=>(g.sold||[]).includes(i);
 // A deal is talked through a line at a time: the next line waits for Continue, so you can read and answer.
 function nextBeat(){
-  const b=g.offer?.beats?.shift();if(!b)return;
+  const b=(g.debate||g.offer)?.beats?.shift();if(!b)return;
   queue.push({i:b.i,off:true,keep:true,long:true,beat:true,idea:b.idea,why:`${b.why} ${FLIRT(b.to)}`});pauseUntil=0;pump();
 }
 // s sells to b (0 is you). Someone's first sale of the night is a big scene. Later ones are shorter, but never silent.
-function dealScene(g,s,b,w,price){
+// The first time someone is cleaned out, the table talks about the whole idea of selling clothes before any price is named.
+function debate(g,s,b,w,price){
+  const me=cfg.name||BLANK.name,name=i=>i?g.players[i].name:me,L=name(s),B=name(b),fresh=!(g.sold||[]).length;
+  const [x,y]=shuffle([1,2,3,4,5].filter(i=>i!==s&&i!==b)),voiceB=b||y;
+  const line=(i,why,to)=>({i,to,why:`${why} No price and no particular piece of clothing is mentioned yet, and nothing is agreed.`});
+  const float=fresh?'For the first time tonight, float the idea that chips could be bought with clothing.':`Others have sold clothing tonight. Bring up that ${s?L:me} could do the same.`;
+  let beats;
+  if(!s)beats=[
+    line(x,`${me} just lost their last chip. ${float} Feel your way into it: half joking, curious how they will take it.`,me),
+    line(voiceB,`${name(x)} suggested ${me} sell clothes to stay in. Back the idea: a piece would only be a poker chip, and the fun is in watching them part with it. Ask whether they dare.`,me),
+    line(y===voiceB?x:y,`The table is debating whether ${me} should sell clothes to stay in. Weigh in from your own history with ${me}, with some doubt or some mischief, and ask ${me} how they really feel about it.`,me)
+  ];else beats=[
+    line(s,`You just lost your last chip. Nobody has said anything about clothes yet. Say how that feels, and wonder whether you are finished for the night.`,B),
+    line(x,`${L} is out of chips. ${float} Feel your way into it: half joking, watching their reaction.`,L),
+    line(s,`${name(x)} suggested selling your clothes for chips. You are taken aback and reluctant. Say why you should not, and ask if they are serious.`,name(x)),
+    line(voiceB,`${L} is balking at the idea of selling clothes. Argue for it: a piece is only a poker chip, and the fun is in seeing them give it up. Suggest how it would work.`,L),
+    line(y===voiceB?x:y,`The table is debating whether ${L} should sell clothes. Weigh in from your own history with ${L}, and say honestly whether you would do it yourself.`,L),
+    line(s,`You are still unsure, but tempted to stay in the game. Admit a little of that, name one worry or one condition, and do not agree yet.`,B)
+  ];
+  g.debate={s,b,item:w.item,price,beats};g.partner=g.players[s||voiceB].name;
+  say(g,`${s?L+' is':'You are'} out of chips for the first time tonight.`,'sale');
+  nextBeat();
+}
+function endDebate(){
+  const d=g.debate;g.debate=null;if(!d)return;
+  const w=g.wear.find(w=>w.of===d.s&&w.item===d.item&&w.at===d.s);
+  if(w)dealScene(g,d.s,d.b,w,Math.min(d.price,d.b?cashOf(g,d.b):d.price),true);
+}
+function dealScene(g,s,b,w,price,talked){
   const me=cfg.name||BLANK.name,name=i=>i?g.players[i].name:me,L=name(s),W=name(b),first=!soldBefore(g,s),broke=!g.players[s].stack;
+  if(first&&broke&&!talked&&g.street==='idle'&&chatOn()){debate(g,s,b,w,price);return}
   const by=shuffle([1,2,3,4,5].filter(i=>i!==s&&i!==b))[0],line=(i,why,to,idea)=>({i,why,to,...(idea?{idea:true}:{})});
   const why=broke?'just ran out of chips':'is short of chips in the middle of a hand';
   const old=(cfg.ideas||[]).length?` Never repeat anything like these from other nights: ${cfg.ideas.join(' / ')}`:'';
@@ -1260,7 +1296,7 @@ function dealScene(g,s,b,w,price){
     ];
   }
   g.offer.beats=beats;g.partner=g.players[s?s:b].name;
-  if(first)say(g,broke?`${s?L+' is':'You are'} out of chips for the first time tonight.`:`${s?L+' needs':'You need'} chips, and something has to come off for the first time tonight.`,'sale');
+  if(first&&!talked)say(g,broke?`${s?L+' is':'You are'} out of chips for the first time tonight.`:`${s?L+' needs':'You need'} chips, and something has to come off for the first time tonight.`,'sale');
   nextBeat();
 }
 function firstBust(g,s){
@@ -1279,7 +1315,7 @@ function sealScene(){
 function market(g){
   if(g.street!=='idle'||!g.hand)return;
   if(g.dare||g.dares?.length)dareStep();
-  if(g.dare||g.dares?.length)return;
+  if(g.dare||g.dares?.length||g.debate)return;
   if(g.soldFor!==g.hand){
     g.soldFor=g.hand;
     g.market=[...shuffle([0,1,2,3,4,5].filter(i=>!g.players[i].stack&&!g.players[i].quit)).map(s=>({t:'sell',s})),
@@ -1409,7 +1445,7 @@ const mentions=(t,w)=>t.toLowerCase().includes(w.item.toLowerCase())||new RegExp
 const theirsTo=(w,i)=>w.of===i&&w.at===i;
 const mayNow=i=>g.street==='idle'?!g.players[i].stack&&g.hand>0:canSellNow(g,i);
 const dealWords=/\b(buy|sell|selling|sold|offer|trade|pay|price|how much|chips? for|wager)\b|\$\s?\d|\bback\b/i;
-const maybeDeal=t=>!g.dare&&!g.dares?.length&&(g.offer?.t!=='scene'&&!!g.offer||g.offer?.t!=='scene'&&(dealWords.test(t)&&(g.wear.some(w=>!w.last&&!w.card&&mentions(t,w))||[0,1,2,3,4,5].some(mayNow))));
+const maybeDeal=t=>!g.debate&&!g.dare&&!g.dares?.length&&(g.offer?.t!=='scene'&&!!g.offer||g.offer?.t!=='scene'&&(dealWords.test(t)&&(g.wear.some(w=>!w.last&&!w.card&&mentions(t,w))||[0,1,2,3,4,5].some(mayNow))));
 
 // What did you mean? Short, clear answers are read here; anything else goes to the text model.
 function quickRead(t){
@@ -1681,7 +1717,7 @@ function scene(g,i,why,off,brief){
     :`Your hidden cards: ${p.cards.map(cardText).join(' ')}. You privately think your hand is ${feeling(g,i)}.`;
   // mark where each hand began, so nobody mistakes talk about an earlier hand for this one
   const from=g.log.indexOf(g.log.filter(told).slice(-16)[0]),lines=from<0?[]:g.log.slice(from).filter(l=>told(l)||l[1]==='head').map(l=>l[1]==='head'?`(${l[0].match(/^Hand \d+/)?.[0]||'A new hand'} begins)`:`${l[2]==='You'?me:l[2]}: ${l[0]}`);
-  const table=g.offer?.item?`On the table right now: ${offerText(g.offer)}. ${g.offer.t==='scene'?'Nothing is agreed.':UNSEALED()}`:'';
+  const table=g.debate?'The table is still debating whether someone should sell clothing for chips. No offer has been made: do not name a price or act as if anything is sold.':g.offer?.item?`On the table right now: ${offerText(g.offer)}. ${g.offer.t==='scene'?'Nothing is agreed.':UNSEALED()}`:'';
   // Away from the game, only the talk matters.
   if(off)return [`It is hand ${g.hand} of a relaxed evening.${p.stack?'':` You are out of the game, wearing ${outfit(g,i)}, drinking and chatting.`}`,table,lines.length?`Recent talk:\n${lines.join('\n')}`:'',`${why} ${brief?BRIEF():''} What do you say, ${p.name}?`].filter(Boolean).join('\n\n');
   return [
@@ -2675,19 +2711,33 @@ function portrait(name){
 // Called when a game starts or is opened. Only characters without a portrait cost anything.
 async function paintPeople(){
   if(!cfg.key)return;
-  if(canDrawYou())youPortrait().catch(()=>{});
+  if(canDrawYou())paintYou();
   const results=await Promise.allSettled(g.players.slice(1).map(p=>portrait(p.name).then(url=>{if(shown===p.name&&!$('card').hidden)showPortrait(p.name);return url})));
   const failed=results.find(r=>r.status==='rejected');
   const full=(await keys()).filter(k=>String(k).startsWith('full:'));
   if(full.length>60){const mine=new Set([youKey(),...g.players.slice(1).map(p=>portraitKey(CAST.find(c=>c.name===p.name)))]);for(const k of full.filter(k=>!mine.has(k)).slice(0,full.length-40))await drop(k)}
   if(failed){say(g,`Couldn't paint the arrivals. ${failed.reason instanceof ChatError?failed.reason.message:''}`,'note');save();renderLog()}
 }
-async function showPortrait(name){
+let youFailed='';
+function paintYou(){
+  youFailed='';
+  youPortrait().then(()=>{if(!shown&&!$('card').hidden)showPortrait('')}).catch(e=>{
+    youFailed=e instanceof ChatError?e.message:'Something went wrong while painting it.';
+    say(g,`Couldn't paint your arrival. ${youFailed}`,'note');save();renderLog();
+    if(!shown&&!$('card').hidden)showPortrait('',true);
+  });
+}
+async function showPortrait(name,quiet){
   const img=$('cpic'),note=$('cpicnote');img.hidden=true;note.hidden=true;img.removeAttribute('src');
   const key=name?portraitKey(CAST.find(x=>x.name===name)):youKey(),url=await fetchKept(key);
   if(shown!==name)return;
   if(url){img.src=url;img.alt=(name||'You')+' arriving';img.hidden=false}
   else if(name){note.textContent=painting.has(key)?`${name}'s arrival photo is still being painted…`:cfg.key?'No arrival photo yet. The camera button will paint it.':'Add your OpenRouter key to see arrival photos.';note.hidden=false}
+  else{
+    // opening your own card tries again, unless it has only just failed
+    if(cfg.key&&canDrawYou()&&!quiet&&!painting.has(key))paintYou();
+    note.textContent=!cfg.key?'Add your OpenRouter key to see arrival photos.':!canDrawYou()?'No arrival photo: something in your description is wording the picture model is not given.':painting.has(key)?'Your arrival photo is still being painted…':`Your arrival photo could not be painted. ${youFailed}`;note.hidden=false;
+  }
 }
 async function emptyRoom(){
   let plate=await fetchKept('plate2');
