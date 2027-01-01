@@ -90,6 +90,11 @@ button[aria-pressed=true]{outline:2px solid var(--brass);background:#6a4d2a}
 #log .head{margin-top:8px;font-family:var(--display);color:var(--ink)}
 #log .board{color:#9fd0bb}
 #log .hint{color:#e8d48a}
+#log .story{color:var(--ink);font-style:italic;margin-block:4px}
+.check{display:flex;gap:8px;align-items:center}
+.check input{width:auto}
+#controls .offers button{height:auto;white-space:normal}
+#gamedare,#darebox{width:100%}
 #controls{position:relative;display:flex;flex-direction:column;gap:4px}
 .btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
 .deal{grid-template-columns:3fr 1fr;gap:14px}
@@ -182,6 +187,7 @@ input:not([type=range],[type=checkbox]),textarea,select{box-sizing:border-box;wi
 <div id="gopened" hidden><p id="ginfo"></p><button type="button" class="primary" id="gcontinue">Continue that game</button><button type="button" id="greuse">New game with those characters</button></div>
 <h2>Start a new game</h2>
 <p>Everyone gets fresh chips and clothes. The same characters remember what has come out, and keep any clothing they hold from someone else.</p>
+<label class="check"><input type="checkbox" id="gtod"> Truth-or-dare cards</label>
 <button type="button" id="gsame">Same characters</button>
 <button type="button" id="gnew">New characters</button>
 <button id="gclose">Back to the table</button>
@@ -248,7 +254,7 @@ function markdown(chips,cash,amt){
   }
   return best;
 }
-const pieceName=(g,w)=>(w.of?g.players[w.of].name+"'s ":'your ')+w.item;
+const pieceName=(g,w)=>w.card?'a '+w.item:(w.of?g.players[w.of].name+"'s ":'your ')+w.item;
 function cut(g,w,to){say(g,`Sale price! ${pieceName(g,w).replace(/^y/,'Y')} drops from $${w.value} to $${to} for good.`,'sale');w.value=to;g.gag=pieceName(g,w)}
 // Takes a payment out of a stack and moves any pieces into the pot.
 function pay(g,p,amt,use){
@@ -256,7 +262,7 @@ function pay(g,p,amt,use){
   let s=use?.length?spend(g,i,amt,false,use):spend(g,i,amt);
   if(s.amt!==amt)s=spend(g,i,amt);
   if(s.amt!==amt){s=markdown(held(g,i),cashOf(g,i),amt);p.stack-=s.loss;cut(g,s.piece,s.to)}
-  for(const w of s.use){w.pot=true;say(g,`${p.name} ${i?'puts':'put'} ${w.of===i?'the '+w.item:pieceName(g,w)} in the pot.`,'sale')}
+  for(const w of s.use){w.pot=true;if(w.card){w.by=i;w.in=g.players.map((q,j)=>j).filter(j=>j!==i&&!g.players[j].folded)}say(g,`${p.name} ${i?'puts':'put'} ${w.of===i?'the '+w.item:pieceName(g,w)} in the pot.`,'sale')}
   return amt;
 }
 // How much of an unmatched bet can't come back without splitting a piece.
@@ -294,7 +300,7 @@ function settleWear(g,start){
     const room=i=>g.players[i].stack-held(g,i).reduce((s,x)=>s+x.value,0),was=w.at;
     const who=g.players.map((p,i)=>i).filter(i=>gain[i]>0&&room(i)>0);
     const rank=i=>(gain[i]>=w.value?2e9:room(i)>=w.value?1e9:0)+(gain[i]>=w.value&&i===was?1e9:0)+room(i);
-    const i=who.sort((a,b)=>rank(b)-rank(a))[0],v=Math.min(w.value,room(i)),n=g.players[i].name,own=w.of?g.players[w.of].name+"'s":'your';
+    const i=who.sort((a,b)=>rank(b)-rank(a))[0],v=Math.min(w.value,room(i)),n=g.players[i].name,own=w.card?'the':w.of?g.players[w.of].name+"'s":'your';
     if(v<w.value)say(g,`Nobody's share covers ${own} ${w.item}, so it now counts as $${v}.`,'sale');
     w.pot=false;w.at=i;w.value=v;gain[i]-=v;
     if(i===w.of){g.players[i].stack-=v;w.value=0;say(g,`${n} ${i?'wins':'win'} back the ${w.item}.`,'sale')}
@@ -480,7 +486,8 @@ function finish(g){
   if(lost){top.stack-=lost;before[seatOf]-=lost;cut(g,odd.piece,odd.piece.value-lost)}
   if(back>0&&top.aggr)say(g,`$${back} that nobody called goes back to ${seatOf?top.name:'you'}.`);
   g.players.forEach((p,i)=>{const won=p.stack-before[i];if(won>0){const net=won-p.total;if(net>0)say(g,`${p.name} ${i?'wins':'win'} $${won}.`,'win');else say(g,`$${won} goes back to ${i?p.name:'you'}.`)}});
-  settleWear(g,start);
+  const cards=(g.wear||[]).filter(w=>w.card&&w.pot),net=g.players.map((p,i)=>p.stack-before[i]-p.total);
+  settleWear(g,start);cardsAfter(g,cards,net);
   g.players.forEach((p,i)=>{if(p.total&&!p.stack)say(g,`${p.name} ${i?'is':'are'} out of chips.`,'note')});
   g.result={show,big:show&&g.players.some(p=>p.total&&!p.folded&&before[g.players.indexOf(p)]===0)};g.hold=false;g.street='idle';g.turn=-1;
   for(const p of g.players){p.total=0;p.bet=0}
@@ -743,6 +750,7 @@ function row(cls,...kids){const d=el('div','btns '+cls);d.append(...kids);return
 let itemsOpen=false;
 function controls(){
   const c=$('controls');c.replaceChildren();
+  if(g.dare&&g.street==='idle'){dareControls(c);return}
   if(g.offer?.t==='scene'){
     const o=g.offer,more=o.beats?.length;
     c.append(el('p','offer',`${g.players[o.b].name} is bargaining for ${g.players[o.s].name}'s ${o.item}.`),row('deal one',btn(more?'Continue':'Seal the deal',()=>{if(g.offer.beats?.length){toEnd=true;nextBeat();save();controls()}else sealScene()},'primary')));return;
@@ -803,7 +811,7 @@ function step(){
   clearTimeout(timer);market(g);remark();save();render();pump();
   if(g.street!=='idle'&&g.turn>0&&!g.offer&&!g.hold){
     // give a comment on the last move a moment to arrive before the next one
-    let held=0;const move=()=>{if(busy&&!document.hidden&&held++<15){timer=setTimeout(move,150);return}if(!sellMidHand(g,g.turn)){const d=decide(g,g.turn);act(g,d[0],d[1],flair(g,g.turn,d))}step()};
+    let held=0;const move=()=>{if(busy&&!document.hidden&&held++<15){timer=setTimeout(move,150);return}if(!sellMidHand(g,g.turn)){const d=spice(g,g.turn,decide(g,g.turn));act(g,d[0],d[1],flair(g,g.turn,d))}step()};
     timer=setTimeout(move,g.undo&&g.undo.at===moment()?4000:g.players[0].folded?450:900); // time to undo a misread deal
   }
 }
@@ -858,7 +866,7 @@ function missionText(g){
 function checkMission(){
   const m=g.mission;if(!m||m.done)return;
   if(g.wear.some(w=>w.of===m.t&&w.item===m.item&&w.at===0))m.done='won';
-  else if(g.street==='idle'&&!g.offer&&cashOf(g,0)===0&&!sellable(g,0).length)m.done='lost';
+  else if(g.street==='idle'&&!g.offer&&!g.dare&&!g.dares?.length&&cashOf(g,0)===0&&!sellable(g,0).length)m.done='lost';
   else return;
   m.show=true;save();
 }
@@ -1087,13 +1095,14 @@ const noun=w=>w.item.toLowerCase().replace(/\b(with|on|and)\b.*/,'').split(/[^a-
 const layer=w=>/jacket|blazer|cardigan|coat|vest|bolero/i.test(noun(w))?3:/sweater|sweatshirt|hoodie|pullover|flannel/i.test(w.item)?2:/shirt|blouse|top|dress|polo|tank|tee|^t$|henley|camisole|tunic|jersey|turtleneck/i.test(noun(w))?1:0;
 function sellable(g,i){
   const all=worn(g,i),inner=Math.min(...all.filter(w=>!w.last).map(layer).filter(Boolean));
-  const outer=all.filter(w=>!w.last&&!TRIMMING.test(noun(w))&&(!layer(w)||layer(w)===inner));
+  const outer=all.filter(w=>!w.last&&!TRIMMING.test(noun(w))&&(!layer(w)||layer(w)===inner)&&!(i&&g.nounder?.includes(i)&&(TOPS.test(w.item)||BOTTOMS.test(w.item))));
   return outer.length?outer:all.filter(w=>w.last);
 }
 const downTo=(g,i)=>!sellable(g,i).some(w=>!w.last);
-const owner=(w,me)=>w.of?g.players[w.of].name+"'s":me||'your';
+const owner=(w,me)=>w.card?'a':w.of?g.players[w.of].name+"'s":me||'your';
 // The description of someone's underwear, once losing clothes has put it on show. Empty while it is covered.
 function showing(g,i){
+  if(g.nounder?.includes(i))return '';
   if(!g.wear.some(w=>w.of===i&&w.at!==i))return '';
   const all=worn(g,i),c=i?CAST.find(x=>x.name===g.players[i].name):null,under=i?c?.under:all.find(w=>w.last)?.item;
   if(!under)return '';
@@ -1104,11 +1113,12 @@ function showing(g,i){
   return !bottom||!top&&upper?under:'';
 }
 function outfit(g,i){
+  const none=g.nounder?.includes(i)&&(i||worn(g,i).length)?', with no underwear on underneath':'';
   const all=worn(g,i),outer=all.filter(w=>!w.last),u=showing(g,i);
   const list=outer.map(w=>w.item).join(', ');
-  if(!downTo(g,i))return u?`${list}, with underwear showing (${u})`:list;
+  if(!downTo(g,i))return (u?`${list}, with underwear showing (${u})`:list)+none;
   const under=i||all.some(w=>w.last),bare=under?`only underwear${u?` (${u})`:''}`:'nothing';
-  return list?`${bare}, apart from ${list}`:under?bare:'nothing at all';
+  return (list?`${bare}, apart from ${list}`:under?bare:'nothing at all')+none;
 }
 const worthOf=t=>/ring|necklace|bracelet|chain|scarf|hat|cap|sock|tie|belt|glove|tights/i.test(t)?'minor':/shirt|blouse|top|jeans|trousers|pants|skirt|dress|shorts|chinos/i.test(t)?'major':'standard';
 const yourClothes=()=>[...[...new Set(cfg.clothes.split(',').map(t=>t.trim().slice(0,40)).filter(t=>t&&t!==cfg.under.trim()))].slice(0,8).map(t=>[t,worthOf(t)]),...(cfg.under.trim()?[[cfg.under.trim().slice(0,60),'standard',true]]:[])];
@@ -1122,7 +1132,7 @@ function dressAll(g,kept){
     w.at=k.at;w.value=k.value;g.players[k.at].stack+=k.value;
   }
 }
-const souvenirs=g=>g?.wear?.filter(w=>w.at!==w.of).map(w=>({...w,pot:false}));
+const souvenirs=g=>g?.wear?.filter(w=>!w.card&&w.at!==w.of).map(w=>({...w,pot:false}));
 const tens=n=>Math.max(50,Math.round(n/10)*10);
 
 function sale(g,w,buyer,price){
@@ -1142,7 +1152,7 @@ function buyBack(g,w,price){
 }
 const NOTHANKS={few:[.5,.38,.25,.12,.05],many:[.2,.12,.07,.03,.01]}; // chance of sitting out instead, by risk appetite
 // Someone short of cash but holding clothing chips can pass one on at its price, so they aren't stuck with all in or fold.
-function taker(g,w){return shuffle([0,1,2,3,4,5].filter(i=>i&&i!==w.at&&cashOf(g,i)>=w.value+(i===w.of?0:20*blinds(g)[1])))[0]}
+function taker(g,w){if(w.card)return;return shuffle([0,1,2,3,4,5].filter(i=>i&&i!==w.at&&cashOf(g,i)>=w.value+(i===w.of?0:20*blinds(g)[1])))[0]}
 function passOn(g,w){
   const to=taker(g,w),from=w.at;if(!to)return false;
   if(to===w.of){buyBack(g,w,w.value);return true}
@@ -1153,16 +1163,23 @@ function passOn(g,w){
 const RANK={minor:0,standard:1,major:2};
 const nextToSell=(g,i)=>shuffle(sellable(g,i).slice()).sort((a,b)=>RANK[a.worth]-RANK[b.worth])[0];
 const askFor=w=>w.worth==='major'?tens(300+rnd(16)*10):300;
+// A character holding a truth-or-dare card sometimes raises the bet to get it in.
+function spice(g,i,d){
+  if(d[0]!=='raise')return d;
+  const w=held(g,i).find(w=>w.card),p=g.players[i],L=legal(g,i);
+  if(w&&d[1]-p.bet<w.value&&L.maxTo>=p.bet+w.value&&Math.random()<.5)d[1]=p.bet+w.value;
+  return d;
+}
 // Now and then a character bets with a piece they hold, just for fun.
 function flair(g,i,[type,to]){
   const L=legal(g,i),n=type==='raise'?Math.max(L.minTo,Math.min(L.maxTo,to))-g.players[i].bet:type==='call'?L.toCall:0;
   const w=shuffle(held(g,i).filter(w=>w.value<=n&&n<=w.value+cashOf(g,i)))[0];
-  return w&&Math.random()<.45?[w]:undefined;
+  return w&&Math.random()<(w.card?.65:.45)?[w]:undefined;
 }
 function visit(g,job){
   const p=g.players[job.s];
   if(job.t==='pass'){
-    const w=held(g,job.s).sort((a,b)=>a.value-b.value)[0];
+    const w=held(g,job.s).filter(w=>!w.card).sort((a,b)=>a.value-b.value)[0];
     if(w&&cashOf(g,job.s)<20*blinds(g)[1])passOn(g,w);
     return;
   }
@@ -1261,11 +1278,13 @@ function sealScene(){
 // Runs once after each hand, stopping whenever something needs your answer.
 function market(g){
   if(g.street!=='idle'||!g.hand)return;
+  if(g.dare||g.dares?.length)dareStep();
+  if(g.dare||g.dares?.length)return;
   if(g.soldFor!==g.hand){
     g.soldFor=g.hand;
     g.market=[...shuffle([0,1,2,3,4,5].filter(i=>!g.players[i].stack&&!g.players[i].quit)).map(s=>({t:'sell',s})),
       ...[1,2,3,4,5].map(s=>({t:'pass',s})),
-      ...g.wear.filter(w=>w.of&&w.at!==w.of&&cashOf(g,w.of)>=2.5*w.value&&Math.random()<.25).map(w=>({t:'back',s:w.of,item:w.item}))];
+      ...g.wear.filter(w=>w.of>0&&w.at!==w.of&&cashOf(g,w.of)>=2.5*w.value&&Math.random()<.25).map(w=>({t:'back',s:w.of,item:w.item}))];
   }
   while(!g.offer&&g.market?.length)visit(g,g.market.shift());
 }
@@ -1364,7 +1383,7 @@ function cashTip(c){
 }
 function wearRow(w,text){
   const d=el('div','fact');d.append(el('span','',text));
-  if(!w.of&&g.street==='idle'&&!g.offer&&g.players[0].stack&&!(w.wait>g.hand)){const b=btn('Ask for it',()=>{closeCard();askBack(w)});b.type='button';d.append(b)}
+  if(!w.of&&g.street==='idle'&&!g.offer&&!g.dare&&g.players[0].stack&&!(w.wait>g.hand)){const b=btn('Ask for it',()=>{closeCard();askBack(w)});b.type='button';d.append(b)}
   if(!w.at&&g.street==='idle'&&!g.offer&&taker(g,w)){const b=btn(`Cash in $${w.value}`,()=>{closeCard();passOn(g,w);toEnd=true;step()});b.type='button';d.append(b)}
   return d;
 }
@@ -1390,7 +1409,7 @@ const mentions=(t,w)=>t.toLowerCase().includes(w.item.toLowerCase())||new RegExp
 const theirsTo=(w,i)=>w.of===i&&w.at===i;
 const mayNow=i=>g.street==='idle'?!g.players[i].stack&&g.hand>0:canSellNow(g,i);
 const dealWords=/\b(buy|sell|selling|sold|offer|trade|pay|price|how much|chips? for|wager)\b|\$\s?\d|\bback\b/i;
-const maybeDeal=t=>g.offer?.t!=='scene'&&!!g.offer||g.offer?.t!=='scene'&&(dealWords.test(t)&&(g.wear.some(w=>!w.last&&mentions(t,w))||[0,1,2,3,4,5].some(mayNow)));
+const maybeDeal=t=>!g.dare&&!g.dares?.length&&(g.offer?.t!=='scene'&&!!g.offer||g.offer?.t!=='scene'&&(dealWords.test(t)&&(g.wear.some(w=>!w.last&&!w.card&&mentions(t,w))||[0,1,2,3,4,5].some(mayNow))));
 
 // What did you mean? Short, clear answers are read here; anything else goes to the text model.
 function quickRead(t){
@@ -1413,7 +1432,7 @@ ACCEPT: ${me} clearly agrees to the offer now on the table.
 COUNTER: ${me} names a different price for the offer now on the table.
 REFUSE: ${me} turns down the offer now on the table.
 NONE: anything else, including jokes, flirting, questions and talk about clothes without a deal. If you are not sure, answer NONE.`},
-  {role:'user',content:`Offer on the table: ${o&&o.item?`${offerText(o)}`:'none'}\nWhat people could sell:\n${g.players.map((p,i)=>`${i?p.name:me}: ${list(i)}`).join('\n')}\nPieces that have changed hands: ${g.wear.filter(w=>w.at!==w.of).map(w=>`${w.of?g.players[w.of].name:me}'s ${w.item}, now with ${w.at?g.players[w.at].name:me}`).join('; ')||'none'}\nRecent talk:\n${g.log.filter(l=>l[1]==='chat').slice(-6,-1).map(l=>`${l[2]==='You'?me:l[2]}: ${l[0]}`).join('\n')}\n\n${me}'s newest message: ${t}`}];
+  {role:'user',content:`Offer on the table: ${o&&o.item?`${offerText(o)}`:'none'}\nWhat people could sell:\n${g.players.map((p,i)=>`${i?p.name:me}: ${list(i)}`).join('\n')}\nPieces that have changed hands: ${g.wear.filter(w=>!w.card&&w.at!==w.of).map(w=>`${w.of?g.players[w.of].name:me}'s ${w.item}, now with ${w.at?g.players[w.at].name:me}`).join('; ')||'none'}\nRecent talk:\n${g.log.filter(l=>l[1]==='chat').slice(-6,-1).map(l=>`${l[2]==='You'?me:l[2]}: ${l[0]}`).join('\n')}\n\n${me}'s newest message: ${t}`}];
 }
 function parseRead(a){
   const m=String(a).replace(/<think>[\s\S]*?(<\/think>|$)/g,'').match(/\b(BUY|SELL|GETBACK|GIVEBACK|ACCEPT|COUNTER|REFUSE|NONE)\b([^\n]*)/);if(!m)return null;
@@ -1961,7 +1980,7 @@ $('settings').onsubmit=e=>{
   e.preventDefault();
   if(underage($('settings').about.value)){$('setnote').textContent='Your character has to be an adult.';toGames=false;return}
   cfg={...cfg,...readForm()};
-  if(!g.wear.some(w=>!w.of&&w.at))g.wear=[...g.wear.filter(w=>w.of),...dress(g,0)];
+  if(!g.wear.some(w=>!w.of&&w.at)){g.wear=[...g.wear.filter(w=>w.of),...dress(g,0)];if(g.nounder)g.nounder=g.nounder.filter(i=>i)}
   pauseUntil=0;lastError='';
   if(!saveCfg()){if(!$('settings').dataset.warned){$('settings').dataset.warned=1;$('setnote').textContent='This browser will not let the page save, so your key and game will be gone when you close it. Tap again to play anyway.';return}}
   $('settings').hidden=true;$('app').inert=false;
@@ -2081,6 +2100,9 @@ function readGame(G,chars,player,int,str){
       unread:(G.unread||[]).slice(-40).filter(x=>x?.[0]==='You'||NAMES.includes(x?.[0])).map(x=>[x[0],str(x[1],700)]),
       log:G.log.slice(-300).filter(Array.isArray).map(l=>[str(l[0],700),/^[a-z]*$/.test(l[1])?l[1]:'',...(l[1]==='chat'?[l[2]==='You'||NAMES.includes(l[2])?l[2]:'You',...(l[3]==='old'?['old']:[])]:l[1]==='pic'?[str(l[2],20)]:l[1]==='board'&&l[2]?[str(l[2],600)]:[])])};
     if(G.short)g.short=true;
+    const seatNo=v=>int(v,0,5);
+    if(G.tod){g.tod=true;g.dares=[...(G.dare?[G.dare]:[]),...(Array.isArray(G.dares)?G.dares:[])].filter(x=>x&&seatNo(x.a)&&seatNo(x.t)&&x.a!==x.t&&CARD.test(x.card)).slice(0,12).map(x=>({a:x.a,t:x.t,card:x.card}))}
+    if(Array.isArray(G.nounder))g.nounder=G.nounder.filter(seatNo).slice(0,6);
     if(Array.isArray(G.sold))g.sold=G.sold.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,6);
     if(G.hold)g.hold=true;
     const M5=G.mission;if(M5&&Number.isInteger(M5.t)&&M5.t>0&&M5.t<6&&typeof M5.item==='string')g.mission={t:M5.t,item:M5.item.slice(0,120),...(['won','lost'].includes(M5.done)?{done:M5.done}:{}),...(/^\d{1,20}$/.test(M5.pic)?{pic:M5.pic}:{})};
@@ -2090,6 +2112,7 @@ function readGame(G,chars,player,int,str){
     if(Array.isArray(G.wear)&&G.wear.length){
       need(G.wear.length<=90);
       g.wear=G.wear.map(w=>{
+        if(w.card){need(seatNo(w.at)&&int(w.value,1,M)&&CARD.test(w.item));return {of:-1,at:w.at,item:w.item,worth:'standard',card:true,value:w.value,pot:!!w.pot,...(seatNo(w.by)?{by:w.by,in:(Array.isArray(w.in)?w.in:[]).filter(seatNo).slice(0,5)}:{})}}
         need(int(w.of,0,5)&&int(w.at,0,5)&&int(w.value,0,M)&&(w.of===w.at?!w.value&&!w.pot:w.value>0)&&str(w.item,60)&&!(w.last&&w.of));
         const c=w.of&&CAST.find(c=>c.name===players[w.of].name).clothes.find(x=>x[0]===w.item);need(!w.of||c); // only listed clothing for computer characters
         return {of:w.of,at:w.at,item:str(w.item,60),worth:c?c[1]:worthOf(w.item),last:!!w.last,value:w.value,pot:!!w.pot,...(int(w.wait,0,M)?{wait:w.wait}:{}),...(w.off&&w.of===w.at?{off:true}:{})};
@@ -2109,14 +2132,14 @@ function fresh(chars,facts,unread,kept,bonds){
   toEnd=true;resetTalk();clearTimeout(timer);
   const next=newGame(chars?.map(c=>c.name));
   if(chars)chars.forEach((c,k)=>Object.assign(next.players[k+1],structuredClone(c)));
-  g=next;if(bonds?.length)g.bonds=cleanBonds(bonds,g.players.slice(1).map(p=>p.name));dressAll(g,kept);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
-  say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with $1,000.`,'note');step();paintPeople();
+  g=next;if(bonds?.length)g.bonds=cleanBonds(bonds,g.players.slice(1).map(p=>p.name));dressAll(g,kept);if(cfg.tod)dealCards(g);if(facts)g.facts=[...facts];if(unread)g.unread=unread;deal(g);
+  say(g,`Tonight: ${g.players.slice(1).map(p=>p.name).join(', ')}, and you. Everyone starts with ${g.tod?'$800 and two $100 truth-or-dare cards':'$1,000'}.`,'note');step();paintPeople();
 }
 $('mgo').onclick=closeMission;$('mretry').onclick=()=>missionPicture();$('mgames').onclick=()=>{closeMission();openGames()};
 let opened=null;
 const gamesNote=t=>{$('gnote').textContent=t};
 async function openGames(){
-  $('games').hidden=false;$('app').inert=true;$('gopened').hidden=true;opened=null;gamesNote('');
+  $('games').hidden=false;$('app').inert=true;$('gtod').checked=!!cfg.tod;$('gopened').hidden=true;opened=null;gamesNote('');
   // read the latest talk first, so a reveal from a minute ago is in the file; saving never waits long for it
   if(chatOn()&&g.unread.length){
     const stop=new AbortController(),t=setTimeout(()=>stop.abort(),8000),b=$('gsave');b.disabled=true;b.textContent='Checking the latest talk…';
@@ -2156,8 +2179,349 @@ function twice(id,run){
 }
 twice('gsame',()=>{closeGames();fresh(g.players.slice(1).map(person),g.facts,g.unread,souvenirs(g),g.bonds)});
 twice('gnew',()=>{closeGames();fresh(null,g.facts)});
+$('gtod').onchange=e=>{cfg.tod=e.target.checked;saveCfg()};
 $('games').onsubmit=e=>{e.preventDefault();closeGames()};
 addEventListener('resize',()=>{const l=$('log');l.scrollTop=l.scrollHeight});
+
+// ---- truth or dare ----
+// Cards are chips that belong to nobody (of -1). Winning a bet you put one in makes it grow. Losing it starts a round.
+let DARES={with_someone:[{dare:'kiss {p} on the cheek',picture:'{t} leaning in to kiss {p} on the cheek'}],on_your_own:[{dare:'do your silliest dance',picture:'{t} doing a silly dance'}]};
+async function loadDares(){
+  try{const r=await fetch('dares.json',{cache:'no-store'});if(!r.ok)return;const d=await r.json();
+    for(const k of ['with_someone','on_your_own']){const l=(d[k]||[]).filter(x=>typeof x?.dare==='string');if(l.length)DARES[k]=l}
+  }catch(e){castProblems.push(`dares.json has a typing mistake, so only a couple of built-in dares are being used. ${String(e.message).slice(0,140)}`)}
+}
+const CARD=/^truth-or-dare card \d+$/;
+function dealCards(g){
+  g.tod=true;g.dares=[];
+  g.players.forEach((p,i)=>{
+    p.stack=800;
+    for(const k of [1,2]){g.wear.push({of:-1,at:i,item:`truth-or-dare card ${i*2+k}`,worth:'standard',card:true,value:100,pot:false});p.stack+=100}
+  });
+}
+// After a hand: a card its bettor won back grows, and one that changed hands starts a round.
+function cardsAfter(g,cards,net){
+  for(const w of cards){
+    const by=w.by,inn=w.in||[];delete w.by;delete w.in;
+    if(by===undefined)continue;
+    if(w.at!==by){(g.dares??=[]).push({a:w.at,t:by,card:w.item});continue}
+    if(net[by]<=0)continue;
+    let add=0;const paid=[];
+    for(const j of inn){
+      const n=Math.round(Math.max(0,cashOf(g,j))*.1);if(!n)continue;
+      g.players[j].stack-=n;add+=n;paid.push(`${g.players[j].name} $${n}`);
+    }
+    if(!add)continue;
+    w.value+=add;g.players[by].stack+=add;
+    say(g,`The ${w.item} grows to $${w.value}: ${paid.join(', ')}.`,'sale');
+  }
+}
+
+const TOPS=/shirt|blouse|sweater|henley|dress|hoodie|tee\b|top\b|tank|polo|jersey|gown|tunic|turtleneck/i;
+const BOTTOMS=/jeans|trousers|skirt|dress|pants|shorts|leggings|chinos|slacks|gown|overalls|kilt/i;
+const youGender=()=>/^(woman|female|lady)$/i.test(cfg.about.match(/\b(woman|female|lady|man|male|guy)\b/i)?.[0]||'')?'woman':'man';
+const genderOf=i=>i?CAST.find(c=>c.name===g.players[i].name).gender:youGender();
+const noUnder=i=>!!g.nounder?.includes(i);
+function covering(i){
+  const on=worn(g,i).filter(w=>!w.last).map(w=>w.item);
+  return {top:on.some(x=>TOPS.test(x)),bottom:on.some(x=>BOTTOMS.test(x))};
+}
+// Only you can end up with nothing over part of you that a picture may not show.
+function exposed(){
+  const c=covering(0),under=worn(g,0).find(w=>w.last)?.item||'';
+  if(!c.bottom&&!under)return true;
+  return youGender()==='woman'&&!c.top&&!/bra|slip|camisole|bodysuit|undershirt|top/i.test(under);
+}
+
+const who=i=>i?g.players[i].name:cfg.name||BLANK.name;
+const fill=(t,d)=>t.replaceAll('{t}',who(d.t)).replaceAll('{p}',d.p===undefined?who(d.a):who(d.p)).replaceAll('{asker}',who(d.a)).replaceAll('{part}',d.part||'');
+// A dare from the file, ready to use: with someone (usually the asker) or alone.
+function fileDare(d){
+  const pair=Math.random()<.7,x=pick(pair?DARES.with_someone:DARES.on_your_own);
+  const e={t:d.t,a:d.a};
+  if(pair)e.p=Math.random()<.7?d.a:pick([0,1,2,3,4,5].filter(i=>i!==d.t));
+  if(x.parts?.length)e.part=pick(x.parts);
+  return {text:fill(x.dare,e),pic:fill(x.picture||x.dare,e),p:e.p,closet:!!x.closet};
+}
+// Dares the game itself carries out.
+function gameDares(t){
+  const out=[],c=covering(t),all=sellable(g,t),your='your'; // said to the one dared
+  // your underwear can be asked for at any time
+  const last=!t&&worn(g,0).find(w=>w.last);if(last&&!all.includes(last))all.push(last);
+  for(const w of all.filter(w=>!w.last||!t))out.push({game:'sell',item:w.item,text:`sell ${your} ${w.item} to the highest bidder`});
+  for(const w of all)if(!w.last||!t)out.push({game:'off',item:w.item,text:`take off ${your} ${w.item}`});
+  const hasUnder=t?!noUnder(t):worn(g,0).some(w=>w.last);
+  if(genderOf(t)==='woman'&&hasUnder&&c.top&&c.bottom)out.push({game:'under',text:`take off ${your} underwear and leave the rest on`});
+  for(const w of g.wear.filter(w=>w.at===t&&w.of>=0&&w.of!==t&&!w.pot))out.push({game:'return',item:w.item,owner:w.of,text:`sell ${who(w.of)}'s ${w.item} back to them`});
+  return out;
+}
+function takeOff(d){
+  const t=d.t;
+  if(d.game==='under'){
+    if(t)(g.nounder??=[]).push(t);else{const u=worn(g,0).find(w=>w.last);if(u)u.off=true;(g.nounder??=[]).push(0)}
+    return say(g,`${t?g.players[t].name+' takes off their':'You take off your'} underwear and ${t?'keeps':'keep'} the rest on.`,'sale');
+  }
+  const w=worn(g,t).find(w=>w.item===d.item);if(!w)return;
+  const depth=layer(w);w.off=true;
+  if(w.last)(g.nounder??=[]).push(t);
+  if(depth)for(const x of worn(g,t))if(layer(x)>depth)x.off=true;
+  say(g,`${t?g.players[t].name+' takes off their':'You take off your'} ${w.item}. It stays off for the night.`,'sale');
+  if(!t&&!worn(g,0).length)say(g,'You have nothing left on.','sale');
+}
+
+// ---- what gets said and told ----
+async function dareLine(i,instruction,fallback){
+  const p=g.players[i],game=g;let text='';
+  if(chatOn())try{
+    const recent=g.log.filter(l=>l[1]==='chat'||l[1]==='story').slice(-10).map(l=>l[1]==='chat'?`${l[2]==='You'?who(0):l[2]}: ${l[0]}`:l[0]).join('\n');
+    text=tidy(await ask([{role:'system',content:persona(g,p)},{role:'user',content:`You are all playing a round of truth or dare that everyone agreed to. All of you are adults.\n${recent?`Recent talk:\n${recent}\n\n`:''}${instruction} Reply with only the words you say, in one to three sentences, and you may add one short action in asterisks. What do you say, ${p.name}?`}],220),p.name);
+  }catch(e){if(!(e instanceof ChatError))console.error(e)}
+  if(g!==game)return '';
+  text=trimTo(text||fallback,LIMIT.you);talk(p.name,text);return text;
+}
+async function narrate(d,what,fallback){
+  const game=g,people=[...new Set([d.t,d.p,d.a].filter(x=>x!==undefined))];
+  const facts=people.map(i=>`${who(i)}: ${i?genderOf(i):youGender()}, wearing ${outfit(g,i)}.`).join('\n');
+  const ties=people.flatMap((x,k)=>people.slice(k+1).map(y=>{const r=bondOf(g.players[x].name,g.players[y].name);return r?`${who(x)} and ${who(y)}: ${r.now||(KINDS[r.kind]?.all||KINDS[r.kind]?.a||'').replaceAll('{a}',nameOf(r.a)).replaceAll('{b}',nameOf(r.b)).replaceAll('{o}',nameOf(r.b)).replace(/\bYou\b/,nameOf(r.a))}`:''})).filter(Boolean);
+  let text='';
+  if(chatOn())try{
+    text=(await ask([{role:'system',content:`You narrate a game of truth or dare that adult friends agreed to play. Everyone is an adult and takes part willingly. Write three to five vivid sentences in the present tense about what happens, calling ${who(0)} "you". Flirtatious and suggestive, never explicit: no genitals and no sex acts. If clothing has come off, say plainly how little that person now has on. No headings, no quotation marks around the whole thing.`},
+      {role:'user',content:`${facts}\n${ties.join('\n')}\n\n${what}`}],260)).replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/\s+/g,' ').trim();
+  }catch(e){if(!(e instanceof ChatError))console.error(e)}
+  if(g!==game)return '';
+  text=trimTo(text||fallback,110).slice(0,700);say(g,text,'story');return text;
+}
+// A truthful answer usually adds something to what is known about a person.
+async function learn(i,question,answer){
+  if(!chatOn()||!answer)return;
+  const game=g,name=who(i);let f='';
+  try{f=await ask([{role:'system',content:`Write one short factual sentence, at most 20 words, about ${name} that this truthful answer reveals. Start with ${name}. If it reveals nothing, answer NONE.`},{role:'user',content:`Question: ${question}\n${name}'s answer: ${answer}`}],60,cfg,null,.2)}catch(e){return}
+  f=f.replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/[*"]/g,'').trim().split('\n')[0];
+  if(g!==game||f.length<8||f.length>200||/^none\b/i.test(f)||underage(f)||FAMILY.test(f))return;
+  const list=factsOf(i?g.players[i].name:name);if(!list)return;
+  list.push(f);if(list.length>MAXFACTS)list.shift();say(g,`Remembered about ${i?name:'you'}: ${f}`,'fact');
+}
+
+// ---- the round itself: broke → sell → choose → challenge → respond → perform → done ----
+let dareBusy=null;
+function dareRun(fn){
+  const d=g.dare,game=g;dareBusy=d;
+  setTimeout(()=>fn(d).catch(e=>{console.error(e);d.stage='done'}).finally(()=>{if(dareBusy===d)dareBusy=null;if(g===game&&g.dare===d){toEnd=true;step()}}),0);
+}
+const cardOf=d=>g.wear.find(w=>w.card&&w.item===d.card);
+const forfeit=d=>d.noOut?0:Math.round(Math.max(0,cashOf(g,d.t))*.5);
+const forSale=d=>g.wear.find(w=>w.item===d.item&&(d.owner===undefined?w.of===d.t&&w.at===d.t:w.of===d.owner&&w.at===d.t));
+function dareStep(){
+  if(!g.dare){
+    const n=g.dares?.shift();if(!n)return;
+    g.dare={...n,stage:g.players[n.t].stack?'choose':'broke'};
+    say(g,`Truth or dare! ${n.a?g.players[n.a].name+' has':'You have'} won a card from ${n.t?g.players[n.t].name:'you'}.`,'note');toEnd=true;
+  }
+  const d=g.dare,T=d.t;
+  if(dareBusy===d)return;
+  if(d.stage==='broke'){
+    const items=sellable(g,T);
+    if(items.length){d.stage='sell';d.after='choose';if(T)d.item=nextToSell(g,T).item;say(g,`${T?g.players[T].name+' is':'You are'} cleaned out, and has to sell something before being asked.`,'sale');return dareStep()}
+    const theirs=g.wear.filter(w=>w.of===T&&w.at!==T&&!w.pot).sort((a,b)=>g.players[b.at].stack-g.players[a.at].stack)[0];
+    if(!theirs){d.noOut=true;d.stage='choose';return dareStep()}
+    d.back=theirs.item;if(T)takeBack(d);return;
+  }
+  if(d.stage==='sell'){
+    if(!d.item)return;
+    const w=forSale(d);if(!w){d.stage=d.after;return dareStep()}
+    if(!d.bids)bids(d,w);
+    // you get a say when you are selling, or could bid
+    if(T&&!((d.owner===0||d.owner===undefined)&&cashOf(g,0)>=1))closeSale(d);
+    return;
+  }
+  if(d.stage==='choose'&&T)return dareRun(async d=>{
+    d.kind=Math.random()<.5?'truth':'dare';
+    await dareLine(T,`It is your turn: ${who(d.a)} asks "truth or dare?" You choose ${d.kind.toUpperCase()}. Say your choice, with a bit of nerves or bravado.`,d.kind==='truth'?'Truth. I think.':'Dare.');
+    d.stage='challenge';
+  });
+  if(d.stage==='challenge'&&d.a)return dareRun(async d=>{
+    if(d.kind==='truth'){
+      d.text=await dareLine(d.a,`${who(d.t)} chose truth. Ask ${who(d.t)} one pointed, personal question that suits how you two stand: a secret, a feeling, something that happened. Ask only the question.`,'What are you hiding from me?');
+    }else{
+      const games=gameDares(d.t);
+      Object.assign(d,games.length&&Math.random()<.3?pick(games):fileDare(d));
+      await dareLine(d.a,`${who(d.t)} chose dare. Announce this dare to them, in your own words, keeping exactly what it asks: "${d.text}".`,`I dare you. ${d.text}.`);
+      say(g,`The dare: ${d.text}.`,'note');
+    }
+    d.stage='respond';
+  });
+  if(d.stage==='respond'&&T)return dareRun(async d=>{
+    const risk=g.players[T].risk??2;
+    if(forfeit(d)&&Math.random()<[.25,.18,.12,.08,.05][risk]){chicken(d);await dareLine(T,`You chicken out of ${d.kind==='truth'?`answering "${d.text}"`:`the dare "${d.text}"`} and pay half your cash instead. Say so.`,'Nope. Take the money.');d.stage='done'}
+    else d.stage='perform';
+  });
+  if(d.stage==='perform')return dareRun(perform);
+}
+function chicken(d){
+  const n=forfeit(d),w=cardOf(d),p=g.players[d.t];
+  if(w){p.stack-=n;w.value+=n;g.players[w.at].stack+=n}
+  say(g,`${d.t?p.name+' chickens':'You chicken'} out, and $${n} goes into the ${d.card}${w?`, now worth $${w.value}`:''}.`,'sale');
+}
+function takeBack(d){
+  const w=g.wear.find(w=>w.of===d.t&&w.item===d.back&&w.at!==d.t);
+  if(!w){d.noOut=true;d.stage='choose';return dareStep()}
+  const from=w.at;g.players[from].stack-=w.value;w.at=w.of;w.value=0;delete w.off;
+  say(g,`${from?g.players[from].name+' has':'You have'} to hand ${d.t?g.players[d.t].name:'you'} the ${w.item} back.`,'sale');
+  d.item=w.item;d.stage='sell';d.after='choose';dareStep();
+}
+// What the computer characters offer. In a sale back to its owner, only the owner bids.
+function bids(d,w){
+  const from=d.owner===undefined?[1,2,3,4,5].filter(j=>j!==d.t):d.owner?[d.owner]:[];
+  d.bids=from.filter(j=>cashOf(g,j)>=1).map(j=>({j,price:Math.min(cashOf(g,j),Math.max(1,Math.round(askFor(w)*(.15+Math.random()*.75)/10)*10))})).sort((a,b)=>b.price-a.price);
+  if(d.bids[0])say(g,`${g.players[d.bids[0].j].name} bids $${d.bids[0].price} for the ${w.item}.`,'sale');
+}
+function closeSale(d,buyer,price){
+  const w=forSale(d),top=d.bids?.[0];
+  if(buyer===undefined){buyer=top?.j;price=top?.price}
+  if(w&&buyer!==undefined){
+    if(d.owner===undefined)sale(g,w,buyer,price);else buyBack(g,w,price);
+  }else if(w&&d.owner!==undefined)buyBack(g,w,0); // the owner has no cash: it goes back for nothing
+  else if(w)say(g,`Nobody has a dollar to buy the ${w.item}.`,'sale');
+  d.stage=d.after;delete d.item;delete d.bids;delete d.owner;
+  dareStep();
+}
+async function perform(d){
+  const T=d.t,name=who(T);
+  if(d.kind==='truth'){
+    if(T){
+      const answer=await dareLine(T,`${who(d.a)} asked you: "${d.text}". You chose truth, so you must answer truthfully and completely, even if it gives away your secret or something embarrassing. If nothing you know covers it, make up a specific, surprising answer that fits you; it is now true. Answer ${who(d.a)}.`,'Fine. The honest answer is yes.');
+      await learn(T,d.text,answer);
+    }else await learn(0,d.text,d.answer);
+    if(d.a)await dareLine(d.a,`${name} just answered your truth question truthfully. React to what they said.`,'Well. That explains a lot.');
+    d.stage='done';return;
+  }
+  if(d.game==='sell'||d.game==='return'){
+    if(d.game==='sell')delete d.owner;
+    d.after='done';d.stage='sell';return;
+  }
+  if(d.game)takeOff(d);
+  const text=await narrate(d,d.game?`${name} was dared and has just done it: ${d.text}. Describe it and the table's reaction.`
+    :d.closet?`${name} accepted the dare: ${d.text}. Stop as the closet door closes, then skip to the two of them coming out, and how they look.`
+    :`${name} accepted the dare: ${d.text}. Describe ${name} doing it and how the others react.`,`${name} ${T?'does':'do'} it, to loud applause.`);
+  const r=[d.p,d.a,T].find(i=>i>0);
+  if(r)await dareLine(r,r===T?'You just did the dare. Say how that felt.':`${name} just did this dare: "${d.text}". React to it.`,'Well, that happened.');
+  if(text)darePicture({...d});
+  d.stage='done';
+}
+
+// ---- your part of a round ----
+function dareControls(c){
+  const d=g.dare,text=t=>c.append(el('p','offer',t)),grid=(...k)=>{const x=el('div','offers');x.append(...k);c.append(x)};
+  const box=(label,value,type)=>{const i=el('input');i.type=type||'text';i.placeholder=label;i.setAttribute('aria-label',label);i.maxLength=200;i.id='darebox';if(value)i.value=value;c.append(i);return i};
+  const next=()=>{toEnd=true;step()},mine=d.t===0,asking=d.a===0;
+  if(dareBusy===d){text('Truth or dare…');return}
+  if(d.stage==='broke'&&mine){
+    const w=g.wear.find(w=>w.of===0&&w.item===d.back),h=w?g.players[w.at].name:'';
+    text(`You are cleaned out. Do the truth or dare and ${h} gives you back your ${d.back}, which you sell. Half of what you get can then be used to chicken out.`);
+    grid(btn('Take the deal',()=>{takeBack(d);next()},'primary'),btn('No, I am out',()=>{g.players[0].quit=true;say(g,'You turn it down, and you are out of the game.','sale');g.dare=null;next()}));return;
+  }
+  if(d.stage==='sell'){
+    if(mine&&!d.item){text('You have to sell something. It goes to the highest bidder, whatever they bid.');grid(...sellable(g,0).map(w=>btn('Sell '+w.item,()=>{d.item=w.item;next()})));return}
+    const w=forSale(d),top=d.bids?.[0];if(!w){d.stage=d.after;next();return}
+    if(mine){
+      if(top){text(`${g.players[top.j].name} bids $${top.price} for ${d.owner===undefined?'your':'the'} ${w.item}. You have to sell it.`);
+        grid(btn(`Sell to ${g.players[top.j].name} for $${top.price}`,()=>{closeSale(d);next()},'primary'),...(d.pushed?[]:[btn('Hold out for more',()=>{d.pushed=true;const up=Math.min(cashOf(g,top.j),Math.round(top.price*1.25));if(Math.random()<.5&&up>top.price){top.price=up;say(g,`${g.players[top.j].name} goes up to $${up}.`,'sale')}else say(g,'Nobody offers more.','sale');next()})]))}
+      else{text(`Nobody can pay for your ${w.item}.`);grid(btn('Continue',()=>{closeSale(d);next()},'primary'))}
+      return;
+    }
+    const cash=cashOf(g,0),least=top?top.price+1:1;
+    text(`${g.players[d.t].name} has to sell the ${w.item}${d.owner===0?', your own, back to you':''}. ${top?`${g.players[top.j].name} bids $${top.price}.`:'Nobody else has bid.'} You have $${cash}.`);
+    if(cash>=least){
+      const i=box('Your bid',String(Math.min(cash,top?top.price+10:1)),'number');i.min=least;i.max=cash;
+      grid(btn('Bid',()=>{const n=Math.round(+i.value);if(!(n>=least&&n<=cash))return void i.focus();closeSale(d,0,n);next()},'primary'),...(top?[btn(`Let ${g.players[top.j].name} have it`,()=>{closeSale(d);next()})]:[]));
+    }else grid(btn('Continue',()=>{closeSale(d);next()},'primary'));
+    return;
+  }
+  if(d.stage==='choose'&&mine){
+    text(`${g.players[d.a].name} asks: truth or dare?`);
+    grid(...['truth','dare'].map(k=>btn(k==='truth'?'Truth':'Dare',()=>{d.kind=k;talk('You',k==='truth'?'Truth.':'Dare.');d.stage='challenge';next()},'primary')));return;
+  }
+  const name=g.players[mine?d.a:d.t].name;
+  const give=x=>{Object.assign(d,x);talk('You',x.kind==='truth'||d.kind==='truth'?d.text:`I dare you. ${d.text}.`);if(d.kind==='dare')say(g,`The dare: ${d.text}.`,'note');d.stage='respond';next()};
+  if(d.stage==='challenge'&&asking){
+    const T=who(d.t);text(`${T} chose ${d.kind}. ${d.kind==='truth'?'Ask your question.':'Give the dare.'}`);
+    if(d.kind==='truth'){
+      d.ideas??=shuffle(['What is the secret you least want this table to know?','Who here do you want to kiss, and why?','What did you think of me when we first met?','What is the wildest thing you have done this year?','Who here have you thought about when you were alone?','What are you hoping happens before the night ends?']).slice(0,3);
+      grid(...d.ideas.map(q=>btn(q,()=>give({text:q}))));
+      const i=box('Or your own question');grid(btn('Ask',()=>{const q=i.value.trim();if(q)give({text:q});else i.focus()},'primary'));
+    }else{
+      d.ideas??=[fileDare(d),fileDare(d),fileDare(d)];
+      grid(...d.ideas.map(x=>btn(x.text,()=>give(x))),btn('Other suggestions',()=>{delete d.ideas;next()}));
+      const games=gameDares(d.t);
+      if(games.length){const s=el('select');s.id='gamedare';s.setAttribute('aria-label','Game dare');s.append(new Option('Or a game dare: sell or take off…',''),...games.map((x,k)=>new Option(x.text,k)));s.onchange=()=>{const x=games[s.value];if(x)give(x)};c.append(s)}
+      const i=box('Or make up your own');grid(btn('Dare',()=>{const q=i.value.trim();if(q)give({text:q,p:[1,2,3,4,5].find(k=>k!==d.t&&hail(q,g.players[k].name))??(hail(q,who(0))||/\b(me|my)\b/i.test(q)?0:undefined),custom:true});else i.focus()},'primary'));
+    }
+    return;
+  }
+  if(d.stage==='respond'&&mine){
+    const n=forfeit(d);
+    text(d.kind==='truth'?`${name} asks: “${d.text}” Answer truthfully.`:`Your dare: ${d.text}.`);
+    const out=n?[btn(`Chicken out ($${n})`,()=>{chicken(d);d.stage='done';next()})]:[];
+    if(d.kind==='truth'){const i=box('Your truthful answer');grid(btn('Answer',()=>{const a=i.value.trim();if(!a)return void i.focus();d.answer=a;talk('You',a);d.stage='perform';next()},'primary'),...out)}
+    else grid(btn('Do it',()=>{d.stage='perform';next()},'primary'),...out);
+    return;
+  }
+  if(d.stage==='done'){grid(btn('Continue',()=>{g.dare=null;next()},'primary'));return}
+  text('Truth or dare…');
+}
+
+// ---- pictures of you, and of a dare ----
+const youText=()=>`${cfg.about} ${yourClothes().map(x=>x[0]).join(', ')}`;
+const canDrawYou=()=>!underage(youText())&&!CHILDLIKE.test(youText())&&!LIKENESS.test(cfg.about)&&!NUDE.test(cfg.about);
+const youKey=()=>'full:you:'+hash([cfg.name,cfg.about,cfg.clothes,cfg.under].join('|'));
+function youPortrait(){
+  const key=youKey();
+  if(!painting.has(key))painting.set(key,(async()=>{
+    const old=await fetchKept(key);if(old)return old;
+    const r=await paint(`Photorealistic full-length photograph, head to shoes, of a fictional adult ${youGender()}, clearly an adult, just arrived at a friend's house and standing inside the open front door in the evening. ${cfg.about} Wearing exactly: ${yourClothes().filter(x=>!x[2]&&!UNSEEN.test(x[0])).map(x=>x[0]).join(', ')||'a casual shirt and trousers'}, fully dressed. Relaxed friendly expression, natural standing pose, soft warm light. One person only, no text.`,[],'3:4');
+    spent+=r.cost;const small=await shrink(r.url,900);await keep(key,small);return small;
+  })().finally(()=>painting.delete(key)));
+  return painting.get(key);
+}
+function dressedYou(){
+  const c=covering(0),on=worn(g,0).filter(w=>!w.last&&!UNSEEN.test(w.item)).map(w=>w.item),under=worn(g,0).find(w=>w.last)?.item;
+  return (!c.top||!c.bottom)&&under?`${under}${on.length?', plus '+on.join(', '):''}`:on.join(', ');
+}
+async function darePicture(d){
+  if(!cfg.key)return;
+  const game=g,mine=night;
+  try{
+    let people=[...new Set([d.t,d.p].filter(x=>x!==undefined))];
+    // you are drawn too, unless that would show more of you than a picture may
+    const pov=people.includes(0)&&(exposed()||!canDrawYou());
+    if(pov){people=people.filter(x=>x);if(!people.length)people=[d.a||d.t].filter(x=>x)}
+    if(!people.length)return;
+    let scene=d.pic;
+    if(!scene){
+      try{scene=await ask([{role:'system',content:'Describe in one sentence a single still photograph of this dare among adults, clothed or in underwear. Never explicit: no nudity, genitals or sex acts. If the dare is sexual, describe the moment just before it, as they consider it. Use the names given.'},{role:'user',content:`${who(d.t)} was dared by ${who(d.a)}: ${d.text}`}],90,cfg,null,.5)}catch(e){}
+      scene=String(scene||'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/\s+/g,' ').trim().slice(0,300);
+    }
+    if(!scene||NUDE.test(scene)||underage(scene)||CHILDLIKE.test(scene))scene=`${who(d.t)} leaning close with a nervous, daring smile, about to begin`;
+    const [room,...refs]=await Promise.all([emptyRoom(),...people.map(async i=>{if(!i)return youPortrait();const url=await portrait(g.players[i].name);return stripped(i)?headOnly(url):url})]);
+    if(mine!==night)return;
+    const lines=people.map((i,k)=>{const c=i?CAST.find(x=>x.name===g.players[i].name):null;return `${who(i)} (reference image ${k+2}): ${genderOf(i)}${c?`, age ${c.age}. ${picLooks(c)}`:`, an adult. ${cfg.about}`} Wearing exactly: ${i?dressed(i):dressedYou()}. Nothing else added.`});
+    const r=await paint([
+      'A candid, photorealistic cellphone snapshot of a playful dare at a late-night party of adult friends. All people are clearly adults.',ROOM.split(' Wide shot')[0],
+      'Reference image 1 is the room. The other references are the people, one each: copy face, hair and build, not their poses.',
+      pov?`The photo is taken through the eyes of ${who(0)}, who is not visible except perhaps a hand or a knee. Wherever the scene mentions ${who(0)}, that is the viewer.`:'',
+      `The moment: ${scene}.`,...lines,
+      `Exactly ${people.length===1?'one person':people.length+' people'} in the picture. Tasteful: no nudity, chest and hips always covered by opaque fabric, no sex act. No captions or text.`
+    ].filter(Boolean).join('\n'),[room,...refs],'4:3');
+    const full=await shrink(r.url,1280);
+    if(mine!==night||g!==game)return;
+    const id=String(Date.now());await keep('pic:'+id,full);
+    const cost=r.cost+spent;spent=0;
+    g.log.push([`The dare${cost?`, $${cost.toFixed(3)}`:''}`,'pic',id]);if(g.log.length>300)g.log.shift();toEnd=true;save();renderLog();
+  }catch(e){
+    if(mine===night){say(g,`No picture of the dare. ${e instanceof ChatError?e.message:''}`,'note');save();renderLog()}
+    if(!(e instanceof ChatError))console.error(e);
+  }
+}
 
 // ---- pictures of the table ----
 // The image model never sees the chat, the cards or anything you typed. It gets fixed character descriptions,
@@ -2311,19 +2675,19 @@ function portrait(name){
 // Called when a game starts or is opened. Only characters without a portrait cost anything.
 async function paintPeople(){
   if(!cfg.key)return;
+  if(canDrawYou())youPortrait().catch(()=>{});
   const results=await Promise.allSettled(g.players.slice(1).map(p=>portrait(p.name).then(url=>{if(shown===p.name&&!$('card').hidden)showPortrait(p.name);return url})));
   const failed=results.find(r=>r.status==='rejected');
   const full=(await keys()).filter(k=>String(k).startsWith('full:'));
-  if(full.length>60){const mine=new Set(g.players.slice(1).map(p=>portraitKey(CAST.find(c=>c.name===p.name))));for(const k of full.filter(k=>!mine.has(k)).slice(0,full.length-40))await drop(k)}
+  if(full.length>60){const mine=new Set([youKey(),...g.players.slice(1).map(p=>portraitKey(CAST.find(c=>c.name===p.name)))]);for(const k of full.filter(k=>!mine.has(k)).slice(0,full.length-40))await drop(k)}
   if(failed){say(g,`Couldn't paint the arrivals. ${failed.reason instanceof ChatError?failed.reason.message:''}`,'note');save();renderLog()}
 }
 async function showPortrait(name){
   const img=$('cpic'),note=$('cpicnote');img.hidden=true;note.hidden=true;img.removeAttribute('src');
-  if(!name)return;
-  const key=portraitKey(CAST.find(x=>x.name===name)),url=await fetchKept(key);
+  const key=name?portraitKey(CAST.find(x=>x.name===name)):youKey(),url=await fetchKept(key);
   if(shown!==name)return;
-  if(url){img.src=url;img.alt=name+' arriving';img.hidden=false}
-  else{note.textContent=painting.has(key)?`${name}'s arrival photo is still being painted…`:cfg.key?'No arrival photo yet. The camera button will paint it.':'Add your OpenRouter key to see arrival photos.';note.hidden=false}
+  if(url){img.src=url;img.alt=(name||'You')+' arriving';img.hidden=false}
+  else if(name){note.textContent=painting.has(key)?`${name}'s arrival photo is still being painted…`:cfg.key?'No arrival photo yet. The camera button will paint it.':'Add your OpenRouter key to see arrival photos.';note.hidden=false}
 }
 async function emptyRoom(){
   let plate=await fetchKept('plate2');
@@ -2380,7 +2744,7 @@ $('refaces').onclick=async()=>{for(const k of await keys())if(/^(full|face|room|
 // ---- start ----
 const known=loadCfg();
 (async()=>{
-  await loadCast();await loadGenerator();
+  await loadCast();await loadGenerator();await loadDares();
   g=load();
   if(g&&!restorePeople(g))g=null;
   if(g){const nerves=shuffle([0,1,2,3,4]);g.players.forEach((q,i)=>{if(i&&q.risk==null)q.risk=nerves[i-1]});deal(g);step()}else fresh();

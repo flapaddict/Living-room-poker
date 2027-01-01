@@ -166,3 +166,12 @@ Only a serious personal event changes a tie (kiss, romance, breakup, confession,
 
 ## Underwear
 Each character's set has a colour, material and cut, sometimes a print or trim. Once lost clothing puts it on show, the full description appears in their card (and in what the characters are told). No plus-size or heavyset builds are generated.
+
+## Truth-or-dare cards (switch on when starting a new game)
+- Everyone starts with $800 and two $100 cards. Cards are chips: bet them from the Item menu. They can't be sold or cashed.
+- Win the pot after betting a card and it grows: everyone still in when it went in pays 10% of their cash into it.
+- Lose it and the new holder asks "truth or dare?", right after the hand and before any selling.
+- Chicken out: 50% of your cash goes into the card.
+- Broke? Sell something first, to the highest bid. Nothing left? Accept the round and one of your pieces comes back to sell.
+- Dares come from `dares.json`, plus game dares (sell, take off, sell back) that the game carries out.
+- Pictures of a dare include you, unless that would show nudity; then it's through your eyes.

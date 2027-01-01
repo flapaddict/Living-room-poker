@@ -1,0 +1,26 @@
+{
+ "notes": "Dares for truth-or-dare. {t} is the one dared, {p} the other person, {part} is picked from that dare's parts. 'picture' is the single still image taken afterwards; keep it non-explicit, showing the moment just before if need be. Keep a comma between entries, none after the last.",
+ "with_someone": [
+  {"dare": "kiss {p} on the {part}", "parts": ["lips", "cheek", "ear", "neck", "collarbone", "shoulder", "hand", "stomach", "thigh"], "picture": "{t} leaning in close to {p}, lips just about to touch {p}'s {part}"},
+  {"dare": "lick {p}'s {part}", "parts": ["neck", "ear", "collarbone", "fingertip", "stomach"], "picture": "{t} leaning very close to {p}'s {part}, a mischievous look, just about to begin"},
+  {"dare": "give {p}'s {part} a slow massage", "parts": ["shoulders", "back", "thigh", "feet", "stomach", "scalp"], "picture": "{t} sitting close behind or beside {p}, hands resting on {p}'s {part}"},
+  {"dare": "touch {p}'s {part} for a slow count of ten", "parts": ["hair", "lower back", "thigh", "stomach", "bottom over the clothes"], "picture": "{t} close beside {p}, one hand reaching gently toward {p}, both holding eye contact"},
+  {"dare": "slide a hand under {p}'s shirt, up their {part}", "parts": ["back", "stomach", "side"], "picture": "{t} close beside {p}, fingers just at the hem of {p}'s top, both blushing"},
+  {"dare": "slide a hand under the hem of {p}'s skirt or shorts, along the thigh", "picture": "{t} kneeling beside {p}'s chair, fingertips resting on {p}'s knee, a teasing look"},
+  {"dare": "give {p} a lap dance", "picture": "{t} dancing close in front of {p}, who sits back in an armchair looking flustered"},
+  {"dare": "spend seven minutes in the closet with {p}", "closet": true, "picture": "{t} and {p} stepping out of a closet door, tousled, flushed and grinning"},
+  {"dare": "feed {p} a snack from mouth to mouth", "picture": "{t} and {p} face to face, a strawberry held between {t}'s lips, leaning closer"},
+  {"dare": "whisper to {p} what you like most about their body", "picture": "{t} whispering into {p}'s ear while {p} blushes"},
+  {"dare": "sit in {p}'s lap until the next hand is over", "picture": "{t} sitting sideways in {p}'s lap in an armchair, an arm around {p}'s shoulders"}
+ ],
+ "on_your_own": [
+  {"dare": "do your silliest dance", "picture": "{t} caught mid-way through an absurd, enthusiastic dance, others laughing"},
+  {"dare": "do a slow, sexy dance for the table", "picture": "{t} dancing slowly beside the coffee table, hips swaying, a sultry look"},
+  {"dare": "walk the room like a catwalk model", "picture": "{t} striking a runway pose behind the couch"},
+  {"dare": "take a shot of hard liquor", "picture": "{t} tipping back a shot glass, face scrunched"},
+  {"dare": "run your hands slowly over yourself while the table watches", "picture": "{t} standing, hands in their hair, eyes half closed, a slow pose"},
+  {"dare": "let {asker} write something on you with a marker", "picture": "{t} holding still while {asker} writes on their forearm with a marker"},
+  {"dare": "hold any pose {asker} picks for one full minute", "picture": "{t} holding a playful pin-up style pose, trying not to laugh"},
+  {"dare": "do your best impression of {asker}", "picture": "{t} doing an exaggerated impression, {asker} covering their face"}
+ ]
+}
